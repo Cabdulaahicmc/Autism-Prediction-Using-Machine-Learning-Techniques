@@ -1,0 +1,10 @@
+Model,Accuracy,Precision,Recall,F1,ROC_AUC,CV_Mean,CV_Std
+Logistic Regression,1.0,1.0,1.0,1.0,1.0,0.9959,0.0082
+Decision Tree,1.0,1.0,1.0,1.0,1.0,1.0,0.0
+Random Forest,1.0,1.0,1.0,1.0,1.0,1.0,0.0
+Gradient Boosting,1.0,1.0,1.0,1.0,1.0,1.0,0.0
+AdaBoost,1.0,1.0,1.0,1.0,1.0,1.0,0.0
+Naive Bayes,0.9754,0.9714,0.9444,0.9577,0.9974,0.963,0.0273
+K-Nearest Neighbors,0.9672,0.9706,0.9167,0.9429,0.9977,0.9487,0.0346
+Neural Network (MLP),0.959,0.9697,0.8889,0.9275,0.9945,0.957,0.0478
+SVM (RBF),0.959,1.0,0.8611,0.9254,0.9997,0.9774,0.0215

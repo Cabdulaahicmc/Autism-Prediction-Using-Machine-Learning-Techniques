@@ -1,0 +1,234 @@
+{% extends 'base.html' %}
+{% block title %}New Assessment — {{ client.full_name }}{% endblock %}
+{% block breadcrumb %}Assessment / Select Condition{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-text">
+    <h1>New Screening Assessment</h1>
+    <p>Select the condition to screen for — {{ client.full_name }} ({{ client.patient_id }})</p>
+  </div>
+  <a href="/members/clients/{{ client.id }}" class="btn btn-ghost">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px"><polyline points="15 18 9 12 15 6"/></svg>
+    Back to Patient
+  </a>
+</div>
+
+<!-- Patient summary banner -->
+<div class="card" style="margin-bottom:24px;display:flex;align-items:center;gap:20px;background:var(--primary-soft);border-color:rgba(15,118,110,.2)">
+  <div style="width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,var(--primary),var(--accent));color:white;font-weight:800;font-size:1.1rem;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+    {{ client.full_name[0] }}
+  </div>
+  <div style="flex:1">
+    <div style="font-size:1rem;font-weight:700;color:var(--text)">{{ client.full_name }}</div>
+    <div style="font-size:.82rem;color:var(--text-muted)">{{ client.gender }}, {{ client.age }} years · {{ client.patient_id }}</div>
+    {% if client.reason_for_referral %}
+    <div style="font-size:.8rem;color:var(--text-muted);margin-top:4px">Referral: {{ client.reason_for_referral }}</div>
+    {% endif %}
+  </div>
+  <div style="display:flex;gap:16px;flex-shrink:0">
+    <div style="text-align:center">
+      <div style="font-size:1.25rem;font-weight:800;color:var(--primary)">{{ client.age }}</div>
+      <div style="font-size:.72rem;color:var(--text-muted)">Age</div>
+    </div>
+  </div>
+</div>
+
+<div style="display:grid;grid-template-columns:1fr 280px;gap:20px;align-items:flex-start">
+
+  <div>
+    <h2 style="font-size:1rem;font-weight:700;color:var(--text);margin-bottom:6px">Select Screening Type</h2>
+    <p style="font-size:.875rem;color:var(--text-muted);margin-bottom:20px">Choose one condition or run all four models simultaneously. Only the selected questionnaire will appear.</p>
+
+    <div class="condition-cards">
+
+      <!-- ADHD -->
+      <div class="condition-card" id="card-adhd" onclick="selectCondition('adhd')">
+        <div class="condition-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></div>
+        <div class="condition-card-icon adhd">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/></svg>
+        </div>
+        <div class="condition-card-name">ADHD</div>
+        <div class="condition-card-desc">Attention Deficit Hyperactivity Disorder screening using an 18-item symptom checklist covering inattention and hyperactivity dimensions.</div>
+        <div class="condition-card-meta">
+          <div class="condition-meta-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            ~8 min
+          </div>
+          <div class="condition-meta-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/></svg>
+            18 + demographics
+          </div>
+          {% if accuracy.adhd %}
+          <div class="condition-meta-item" style="color:var(--success)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            {{ accuracy.adhd }}% accuracy
+          </div>
+          {% endif %}
+          {% if not model_info.adhd.loaded %}
+          <div class="condition-meta-item" style="color:var(--danger)">Model not loaded</div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Autism -->
+      <div class="condition-card" id="card-autism" onclick="selectCondition('autism')">
+        <div class="condition-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></div>
+        <div class="condition-card-icon autism">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18"/></svg>
+        </div>
+        <div class="condition-card-name">Autism Spectrum (ASD)</div>
+        <div class="condition-card-desc">AQ-10 Autism Quotient screening instrument measuring social skills, attention switching, and communication patterns.</div>
+        <div class="condition-card-meta">
+          <div class="condition-meta-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            ~6 min
+          </div>
+          <div class="condition-meta-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/></svg>
+            10 AQ-10 items
+          </div>
+          {% if accuracy.autism %}
+          <div class="condition-meta-item" style="color:var(--success)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            {{ accuracy.autism }}% accuracy
+          </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Anxiety -->
+      <div class="condition-card" id="card-anxiety" onclick="selectCondition('anxiety')">
+        <div class="condition-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></div>
+        <div class="condition-card-icon anxiety">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        </div>
+        <div class="condition-card-name">Anxiety</div>
+        <div class="condition-card-desc">Anxiety screening based on lifestyle, wellbeing, and psychosocial factors. Predicts elevated anxiety using validated clinical measures.</div>
+        <div class="condition-card-meta">
+          <div class="condition-meta-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            ~5 min
+          </div>
+          <div class="condition-meta-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/></svg>
+            18 clinical indicators
+          </div>
+          {% if accuracy.anxiety %}
+          <div class="condition-meta-item" style="color:var(--success)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            {{ accuracy.anxiety }}% accuracy
+          </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- ID -->
+      <div class="condition-card" id="card-id" onclick="selectCondition('id')">
+        <div class="condition-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></div>
+        <div class="condition-card-icon id">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+        </div>
+        <div class="condition-card-name">Intellectual Disability</div>
+        <div class="condition-card-desc">AQ-style screening tool adapted for intellectual disability detection, measuring cognitive and adaptive functioning indicators.</div>
+        <div class="condition-card-meta">
+          <div class="condition-meta-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            ~6 min
+          </div>
+          <div class="condition-meta-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/></svg>
+            10 AQ-style items
+          </div>
+          {% if accuracy.id %}
+          <div class="condition-meta-item" style="color:var(--success)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            {{ accuracy.id }}% accuracy
+          </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- All -->
+      <div class="condition-card all-conditions-card" id="card-all" onclick="selectCondition('all')">
+        <div class="condition-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></div>
+        <div class="condition-card-icon all">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        </div>
+        <div class="condition-card-name">Comprehensive Screening — All Conditions</div>
+        <div class="condition-card-desc">Run all four models simultaneously. The system will collect the required data for Autism, ADHD, Anxiety, and Intellectual Disability and produce a combined clinical report.</div>
+        <div class="condition-card-meta">
+          <div class="condition-meta-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            ~20 min
+          </div>
+          <div class="condition-meta-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/></svg>
+            All conditions
+          </div>
+          <div class="condition-meta-item" style="color:var(--primary);font-weight:600">Recommended for new patients</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Sidebar -->
+  <div style="display:flex;flex-direction:column;gap:16px;position:sticky;top:80px">
+    <div class="card">
+      <div class="card-title" style="margin-bottom:12px">Selection Summary</div>
+      <div id="selectionSummary" style="font-size:.875rem;color:var(--text-muted);margin-bottom:16px">
+        No condition selected yet. Click a card to begin.
+      </div>
+      <button id="startBtn" class="btn btn-primary w-full" style="justify-content:center" disabled onclick="startAssessment()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        Start Assessment
+      </button>
+    </div>
+    <div class="card card-sm">
+      <div style="font-size:.75rem;font-weight:700;color:var(--primary);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px">Guidelines</div>
+      <ul style="list-style:none;display:flex;flex-direction:column;gap:8px">
+        <li style="font-size:.8rem;color:var(--text-muted);display:flex;gap:8px;line-height:1.4">
+          <span style="color:var(--primary);font-weight:700;flex-shrink:0">01</span>
+          Select one condition or all for comprehensive screening
+        </li>
+        <li style="font-size:.8rem;color:var(--text-muted);display:flex;gap:8px;line-height:1.4">
+          <span style="color:var(--primary);font-weight:700;flex-shrink:0">02</span>
+          Answer all questions honestly based on clinical observations
+        </li>
+        <li style="font-size:.8rem;color:var(--text-muted);display:flex;gap:8px;line-height:1.4">
+          <span style="color:var(--primary);font-weight:700;flex-shrink:0">03</span>
+          Results are for screening support only — not diagnosis
+        </li>
+      </ul>
+    </div>
+    <div class="disclaimer">
+      This screening tool is not a diagnostic instrument. Clinical judgment by a qualified professional is always required.
+    </div>
+  </div>
+</div>
+
+<script>
+let selected = null;
+const CLIENT_ID = {{ client.id }};
+
+function selectCondition(cond) {
+  document.querySelectorAll('.condition-card').forEach(c => c.classList.remove('selected'));
+  document.getElementById('card-' + cond).classList.add('selected');
+  selected = cond;
+  const labels = {
+    adhd: 'ADHD Screening', autism: 'Autism Spectrum (AQ-10)',
+    anxiety: 'Anxiety Assessment', id: 'Intellectual Disability',
+    all: 'Comprehensive (All Conditions)'
+  };
+  document.getElementById('selectionSummary').innerHTML =
+    '<strong style="color:var(--text)">' + labels[cond] + '</strong> selected. Click Start Assessment to proceed.';
+  document.getElementById('startBtn').removeAttribute('disabled');
+}
+
+function startAssessment() {
+  if (!selected) return;
+  window.location = '/assessment/workspace/' + CLIENT_ID + '/' + selected;
+}
+</script>
+{% endblock %}

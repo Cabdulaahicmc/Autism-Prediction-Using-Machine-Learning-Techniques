@@ -1,0 +1,120 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'My Profile' if mode == 'self' else member.name }} — Nafis Counselling & Therapy Center{% endblock %}
+{% block breadcrumb %}{{ 'My Profile' if mode == 'self' else 'Manage User' }}{% endblock %}
+
+{% block content %}
+{% set role_label = {'admin':'Administrator','doctor':'Doctor / Clinician','reception':'Receptionist'} %}
+{% set initial = (member.name[3] if member.name|length > 3 and member.name[:3]|lower == 'dr.' else member.name[0])|upper %}
+{% set post_url = url_for('doctor_update', doc_id=member.id) if mode == 'admin' else url_for('profile') %}
+
+<div class="page-header">
+  <div class="page-header-text">
+    <h1>{{ 'My Profile' if mode == 'self' else 'Manage User' }}</h1>
+    <p>{{ 'View and update your account details' if mode == 'self' else 'Edit account details, role and access' }}</p>
+  </div>
+  <div class="page-actions">
+    {% if mode == 'admin' %}<a href="/members/doctors" class="btn btn-ghost">← Back to Users</a>{% endif %}
+  </div>
+</div>
+
+<div class="profile-grid">
+  <!-- Identity card -->
+  <div class="card card-accent profile-id-card">
+    <div class="profile-avatar-lg">{{ initial }}</div>
+    <div class="profile-id-name">{{ member.name }}</div>
+    <div class="profile-id-sub">{{ member.specialization or 'Staff Member' }}</div>
+    <span class="badge badge-teal" style="margin-top:10px">ID&nbsp;#{{ '%04d'|format(member.id) }}</span>
+    <div class="profile-role-row">
+      <span class="role-pill role-{{ member.role or 'doctor' }}">{{ role_label.get(member.role, 'Doctor / Clinician') }}</span>
+      <span class="badge {{ 'badge-green' if (member.status or 'active') == 'active' else 'badge-gray' }}">{{ (member.status or 'active')|title }}</span>
+    </div>
+    <div class="profile-id-stats">
+      <div><div class="profile-stat-num">{{ member.client_count }}</div><div class="profile-stat-lbl">Clients</div></div>
+      <div class="profile-stat-div"></div>
+      <div><div class="profile-stat-num">{{ member.assessment_count }}</div><div class="profile-stat-lbl">Assessments</div></div>
+    </div>
+  </div>
+
+  <!-- Editable details -->
+  <div style="display:flex;flex-direction:column;gap:20px">
+    <form method="POST" action="{{ post_url }}" class="card">
+      <div class="card-header"><div class="card-title">Account Details</div></div>
+      <div class="form-grid">
+        <div class="field"><label>Full Name</label><input type="text" name="name" value="{{ member.name }}" required></div>
+        <div class="field"><label>Email Address</label><input type="email" name="email" value="{{ member.email }}" required></div>
+        <div class="field"><label>Specialization</label><input type="text" name="specialization" value="{{ member.specialization or '' }}" placeholder="e.g. Child Psychiatrist"></div>
+        <div class="field"><label>Department</label><input type="text" name="department" value="{{ member.department or '' }}" placeholder="e.g. Neurodevelopment"></div>
+        <div class="field"><label>Phone</label><input type="text" name="phone" value="{{ member.phone or '' }}" placeholder="+252-61-..."></div>
+        {% if mode == 'admin' %}
+        <div class="field"><label>Hospital / Centre</label><input type="text" name="hospital" value="{{ member.hospital or '' }}"></div>
+        <div class="field">
+          <label>Access Role</label>
+          <select name="role">
+            <option value="admin"     {% if member.role=='admin'     %}selected{% endif %}>Administrator — full access</option>
+            <option value="doctor"    {% if member.role=='doctor'    %}selected{% endif %}>Doctor — assessment & analysis</option>
+            <option value="reception" {% if member.role=='reception' %}selected{% endif %}>Receptionist — sessions & appointments</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Account Status</label>
+          <select name="status">
+            <option value="active"   {% if (member.status or 'active')=='active'   %}selected{% endif %}>Active</option>
+            <option value="inactive" {% if member.status=='inactive' %}selected{% endif %}>Inactive</option>
+            <option value="suspended"{% if member.status=='suspended'%}selected{% endif %}>Suspended</option>
+          </select>
+        </div>
+        {% else %}
+        <div class="field">
+          <label>Access Role</label>
+          <input type="text" value="{{ role_label.get(member.role, 'Doctor / Clinician') }}" disabled>
+          <span class="field-hint">Your role is set by an administrator.</span>
+        </div>
+        {% endif %}
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px">
+        {% if mode == 'self' %}<a href="/profile" class="btn btn-ghost">Reset</a>{% endif %}
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+      </div>
+    </form>
+
+    <!-- Reset password -->
+    <form method="POST" action="{{ post_url }}" class="card card-accent">
+      <div class="card-header"><div class="card-title">{{ 'Change Password' if mode == 'self' else 'Reset Password' }}</div></div>
+      <!-- carry the existing values so the update doesn't blank them -->
+      <input type="hidden" name="name" value="{{ member.name }}">
+      <input type="hidden" name="email" value="{{ member.email }}">
+      <input type="hidden" name="specialization" value="{{ member.specialization or '' }}">
+      <input type="hidden" name="department" value="{{ member.department or '' }}">
+      <input type="hidden" name="phone" value="{{ member.phone or '' }}">
+      {% if mode == 'admin' %}
+      <input type="hidden" name="hospital" value="{{ member.hospital or '' }}">
+      <input type="hidden" name="role" value="{{ member.role or 'doctor' }}">
+      <input type="hidden" name="status" value="{{ member.status or 'active' }}">
+      {% endif %}
+      <div class="form-grid">
+        <div class="field form-full">
+          <label>New Password</label>
+          <input type="password" name="new_password" placeholder="Enter a new password" required minlength="6">
+          <span class="field-hint">{{ 'Set a new password for this account.' if mode == 'admin' else 'Leave blank to keep your current password.' }}</span>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;margin-top:18px">
+        <button type="submit" class="btn btn-primary">{{ 'Reset Password' if mode == 'admin' else 'Update Password' }}</button>
+      </div>
+    </form>
+
+    {% if mode == 'admin' and member.role != 'admin' %}
+    <form method="POST" action="{{ url_for('doctor_delete', doc_id=member.id) }}" class="card"
+          onsubmit="return confirm('Delete {{ member.name }}? This cannot be undone.');">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:16px">
+        <div>
+          <div class="card-title" style="color:var(--danger)">Delete this user</div>
+          <div class="card-subtitle">Permanently removes the account and its login access.</div>
+        </div>
+        <button type="submit" class="btn btn-danger">Delete User</button>
+      </div>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

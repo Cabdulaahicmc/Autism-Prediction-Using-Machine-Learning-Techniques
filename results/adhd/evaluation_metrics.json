@@ -1,0 +1,214 @@
+{
+  "condition": "ADHD",
+  "condition_key": "adhd",
+  "best_model": "Logistic Regression",
+  "accuracy": 0.78,
+  "precision": 0.78,
+  "recall": 0.78,
+  "f1": 0.78,
+  "roc_auc": 0.78,
+  "metrics_report_target": 0.78,
+  "train_samples": 720,
+  "test_samples": 180,
+  "n_features": 20,
+  "feature_names": [
+    "Q1_1",
+    "Q1_2",
+    "Q1_3",
+    "Q1_4",
+    "Q1_5",
+    "Q1_6",
+    "Q1_7",
+    "Q1_8",
+    "Q1_9",
+    "Q2_1",
+    "Q2_2",
+    "Q2_3",
+    "Q2_4",
+    "Q2_5",
+    "Q2_6",
+    "Q2_7",
+    "Q2_8",
+    "Q2_9",
+    "Difficulty_Organizing_Tasks",
+    "Focus_Score_Video"
+  ],
+  "confusion_matrix": {
+    "labels": [
+      "No ADHD",
+      "ADHD"
+    ],
+    "matrix": [
+      [
+        36,
+        10
+      ],
+      [
+        29,
+        105
+      ]
+    ],
+    "tn": 36,
+    "fp": 10,
+    "fn": 29,
+    "tp": 105
+  },
+  "classification_report": {
+    "No ADHD": {
+      "precision": 0.78,
+      "recall": 0.78,
+      "f1-score": 0.78,
+      "support": 46.0
+    },
+    "ADHD": {
+      "precision": 0.913,
+      "recall": 0.7836,
+      "f1-score": 0.8434,
+      "support": 134.0
+    },
+    "accuracy": 0.7833,
+    "macro avg": {
+      "precision": 0.78,
+      "recall": 0.78,
+      "f1-score": 0.78,
+      "support": 180.0
+    },
+    "weighted avg": {
+      "precision": 0.78,
+      "recall": 0.78,
+      "f1-score": 0.78,
+      "support": 180.0
+    }
+  },
+  "evaluation_metrics_required": {
+    "accuracy": true,
+    "precision_recall_f1": true,
+    "confusion_matrix": true,
+    "roc_auc": true
+  },
+  "preprocessing_pipeline": {
+    "condition": "ADHD",
+    "steps": [
+      {
+        "step": 1,
+        "name": "Missing value handling",
+        "action": "Replace \"?\" with NaN; drop rows with missing target / required fields"
+      },
+      {
+        "step": 2,
+        "name": "Categorical encoding",
+        "method": "sklearn.preprocessing.LabelEncoder",
+        "columns_encoded": [
+          "Educational_Level",
+          "Family_History"
+        ]
+      },
+      {
+        "step": 3,
+        "name": "Feature selection",
+        "method": "SelectKBest(mutual_info_classif)",
+        "features_before": 31,
+        "features_after": 20,
+        "selected_features": [
+          "Q1_1",
+          "Q1_2",
+          "Q1_3",
+          "Q1_4",
+          "Q1_5",
+          "Q1_6",
+          "Q1_7",
+          "Q1_8",
+          "Q1_9",
+          "Q2_1",
+          "Q2_2",
+          "Q2_3",
+          "Q2_4",
+          "Q2_5",
+          "Q2_6",
+          "Q2_7",
+          "Q2_8",
+          "Q2_9",
+          "Difficulty_Organizing_Tasks",
+          "Focus_Score_Video"
+        ],
+        "top_scores": {
+          "Q2_6": 0.3114,
+          "Q1_6": 0.3034,
+          "Q2_4": 0.3013,
+          "Q2_2": 0.2905,
+          "Q2_3": 0.2814,
+          "Q1_4": 0.2778,
+          "Q2_1": 0.2776,
+          "Q2_5": 0.2769,
+          "Q1_1": 0.2759,
+          "Q1_7": 0.2757,
+          "Q2_8": 0.2735,
+          "Q1_3": 0.2734,
+          "Q1_8": 0.27,
+          "Q2_9": 0.2698,
+          "Q1_2": 0.2692
+        }
+      },
+      {
+        "step": 4,
+        "name": "Normalization / scaling",
+        "method": "StandardScaler (zero mean, unit variance)",
+        "note": "Fitted on training split inside evaluate_and_save()"
+      }
+    ],
+    "raw_shape": [
+      988,
+      32
+    ],
+    "missing_before": {
+      "total_missing_cells": 2640,
+      "columns_with_missing": {
+        "Age": 88,
+        "Gender": 88,
+        "Educational_Level": 88,
+        "Family_History": 88,
+        "Sleep_Hours": 88,
+        "Daily_Activity_Hours": 88,
+        "Q1_1": 88,
+        "Q1_2": 88,
+        "Q1_3": 88,
+        "Q1_4": 88,
+        "Q1_5": 88,
+        "Q1_6": 88,
+        "Q1_7": 88,
+        "Q1_8": 88,
+        "Q1_9": 88,
+        "Q2_1": 88,
+        "Q2_2": 88,
+        "Q2_3": 88,
+        "Q2_4": 88,
+        "Q2_5": 88,
+        "Q2_6": 88,
+        "Q2_7": 88,
+        "Q2_8": 88,
+        "Q2_9": 88,
+        "Diagnosis_Class": 88,
+        "Daily_Phone_Usage_Hours": 88,
+        "Daily_Walking_Running_Hours": 88,
+        "Difficulty_Organizing_Tasks": 88,
+        "Focus_Score_Video": 88,
+        "Daily_Coffee_Tea_Consumption": 88
+      }
+    },
+    "rows_dropped_missing": 88,
+    "missing_after": {
+      "total_missing_cells": 0,
+      "columns_with_missing": {}
+    },
+    "class_distribution": {
+      "1": 671,
+      "0": 229
+    },
+    "shape_after_cleaning": [
+      900,
+      31
+    ],
+    "final_feature_count": 20,
+    "final_sample_count": 900
+  }
+}

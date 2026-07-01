@@ -1,0 +1,21 @@
+{
+  "Gender": [
+    "Female",
+    "Male",
+    "Non-Binary",
+    "Other"
+  ],
+  "Education_Level": [
+    "Bachelor's",
+    "High School",
+    "Master's",
+    "Other",
+    "PhD"
+  ],
+  "Employment_Status": [
+    "Employed",
+    "Retired",
+    "Student",
+    "Unemployed"
+  ]
+}

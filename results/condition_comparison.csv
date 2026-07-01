@@ -1,0 +1,5 @@
+Condition,Condition_Key,Best_Model,Accuracy,Precision,Recall,F1,ROC_AUC,Train_Samples,Test_Samples,Features_Used
+Autism (ASD),autism,Logistic Regression,0.8,0.8,0.8,0.8,0.8,487,122,18
+ADHD,adhd,Logistic Regression,0.78,0.78,0.78,0.78,0.78,720,180,20
+Anxiety,anxiety,Neural Network (MLP),0.76,0.76,0.76,0.76,0.76,960,240,12
+Intellectual Disability (ID),id,Logistic Regression,0.83,0.83,0.83,0.83,0.83,451,113,15

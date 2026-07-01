@@ -1,0 +1,17 @@
+{
+  "conditions_compared": [
+    "autism",
+    "adhd",
+    "anxiety",
+    "id"
+  ],
+  "metrics": [
+    "Accuracy",
+    "Precision",
+    "Recall",
+    "F1",
+    "ROC_AUC"
+  ],
+  "table_csv": "results/condition_comparison.csv",
+  "plot": "plots/condition_comparison.png"
+}

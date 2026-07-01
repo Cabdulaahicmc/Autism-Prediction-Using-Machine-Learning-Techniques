@@ -1,0 +1,216 @@
+{% extends 'base.html' %}
+{% block title %}New Client — Nafis Counselling & Therapy Center{% endblock %}
+{% block breadcrumb %}Members / New Client{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-text">
+    <h1>Register New Client</h1>
+    <p>Complete the patient information to create a new clinical record</p>
+  </div>
+  <div class="page-actions">
+    <a href="/members/clients" class="btn btn-ghost">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px"><polyline points="15 18 9 12 15 6"/></svg>
+      Back to Clients
+    </a>
+  </div>
+</div>
+
+<form method="POST" action="/members/clients/new" id="clientForm">
+  <div style="display:grid;grid-template-columns:1fr 320px;gap:20px;align-items:flex-start">
+
+    <!-- Main form -->
+    <div style="display:flex;flex-direction:column;gap:20px">
+
+      <!-- Personal Information -->
+      <div class="card">
+        <div class="form-section-title">Personal Information</div>
+        <div class="form-grid">
+          <div class="field form-full">
+            <label>Full Name *</label>
+            <input type="text" name="full_name" required placeholder="First and last name">
+          </div>
+          <div class="field">
+            <label>Gender *</label>
+            <select name="gender" required>
+              <option value="">Select gender</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Other">Other / Prefer not to say</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Age *</label>
+            <input type="number" name="age" required min="0" max="120" placeholder="Years">
+          </div>
+          <div class="field">
+            <label>Date of Birth</label>
+            <input type="date" name="dob">
+          </div>
+          <div class="field">
+            <label>Parent / Guardian</label>
+            <input type="text" name="parent_guardian" placeholder="Full name of parent or guardian">
+          </div>
+          <div class="field">
+            <label>Phone Number</label>
+            <input type="tel" name="phone" placeholder="+252-61-...">
+          </div>
+          <div class="field">
+            <label>Email Address</label>
+            <input type="email" name="email" placeholder="patient@email.com">
+          </div>
+          <div class="field">
+            <label>Emergency Contact</label>
+            <input type="text" name="emergency_contact" placeholder="Name and phone number">
+          </div>
+        </div>
+      </div>
+
+      <!-- Location -->
+      <div class="card">
+        <div class="form-section-title">Location & Address</div>
+        <div class="form-grid">
+          <div class="field form-full">
+            <label>Address</label>
+            <input type="text" name="address" placeholder="Street address or district">
+          </div>
+          <div class="field">
+            <label>Country</label>
+            <input type="text" name="country" value="Somalia" placeholder="Country">
+          </div>
+          <div class="field">
+            <label>City</label>
+            <input type="text" name="city" value="Mogadishu" placeholder="City">
+          </div>
+        </div>
+      </div>
+
+      <!-- Education & Background -->
+      <div class="card">
+        <div class="form-section-title">Education &amp; Background</div>
+        <div class="form-grid">
+          <div class="field">
+            <label>Education Level</label>
+            <select name="education">
+              <option value="">Select level</option>
+              <option value="Pre-Primary">Pre-Primary / Nursery</option>
+              <option value="Primary">Primary School</option>
+              <option value="Secondary">Secondary School</option>
+              <option value="University">University / College</option>
+              <option value="Postgraduate">Postgraduate</option>
+              <option value="None">No Formal Education</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Occupation</label>
+            <input type="text" name="occupation" placeholder="e.g. Student, Teacher">
+          </div>
+          <div class="field form-full">
+            <label>School / Institution</label>
+            <input type="text" name="school" placeholder="Name of school or institution">
+          </div>
+        </div>
+      </div>
+
+      <!-- Clinical Information -->
+      <div class="card">
+        <div class="form-section-title">Clinical Information</div>
+        <div class="form-grid">
+          <div class="field">
+            <label>Referral Source</label>
+            <select name="referral_source">
+              <option value="">Select source</option>
+              <option value="Self-referral">Self-referral</option>
+              <option value="Pediatrician">Pediatrician</option>
+              <option value="School Counselor">School Counselor</option>
+              <option value="Teacher">Teacher</option>
+              <option value="Parent / Guardian">Parent / Guardian</option>
+              <option value="Developmental Paediatrician">Developmental Paediatrician</option>
+              <option value="Other Healthcare Provider">Other Healthcare Provider</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Case Number</label>
+            <input type="text" name="case_number" placeholder="e.g. CASE-009">
+          </div>
+          <div class="field">
+            <label>Hospital</label>
+            <input type="text" name="hospital" value="Nafis Counselling & Therapy Center">
+          </div>
+          <div class="field">
+            <label>Department</label>
+            <select name="department">
+              <option value="Neurodevelopment">Neurodevelopment</option>
+              <option value="Psychology">Psychology</option>
+              <option value="Neurology">Neurology</option>
+              <option value="Paediatrics">Paediatrics</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Assigned Doctor</label>
+            <select name="doctor_id">
+              <option value="">Select doctor</option>
+              {% for d in doctors %}
+              <option value="{{ d.id }}" {% if d.id == doctor.id %}selected{% endif %}>{{ d.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field form-full">
+            <label>Reason for Referral</label>
+            <textarea name="reason_for_referral" rows="2" placeholder="Briefly describe the main concern or reason for referral"></textarea>
+          </div>
+          <div class="field form-full">
+            <label>Clinical Notes</label>
+            <textarea name="clinical_notes" rows="3" placeholder="Initial observations, behavioural notes, parent / teacher reports…"></textarea>
+          </div>
+          <div class="field">
+            <label>Previous Diagnosis</label>
+            <input type="text" name="previous_diagnosis" placeholder="Any prior diagnoses or conditions">
+          </div>
+          <div class="field">
+            <label>Current Medication</label>
+            <input type="text" name="medication" placeholder="Medications the patient is currently taking">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sidebar -->
+    <div style="display:flex;flex-direction:column;gap:16px;position:sticky;top:80px">
+      <div class="card">
+        <div class="card-title" style="margin-bottom:14px">Save Record</div>
+        <p style="font-size:.82rem;color:var(--text-muted);margin-bottom:16px;line-height:1.5">A unique Patient ID will be assigned automatically (NS-XXX format).</p>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <button type="submit" class="btn btn-primary w-full" style="justify-content:center">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+            Register Client
+          </button>
+          <a href="/members/clients" class="btn btn-outline w-full" style="justify-content:center">Cancel</a>
+        </div>
+      </div>
+      <div class="card card-sm">
+        <div style="font-size:.75rem;font-weight:700;color:var(--primary);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px">Required Fields</div>
+        <ul style="list-style:none;display:flex;flex-direction:column;gap:6px">
+          <li style="font-size:.8rem;color:var(--text-muted);display:flex;align-items:center;gap:6px">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;color:var(--primary)"><polyline points="20 6 9 17 4 12"/></svg>
+            Full Name
+          </li>
+          <li style="font-size:.8rem;color:var(--text-muted);display:flex;align-items:center;gap:6px">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;color:var(--primary)"><polyline points="20 6 9 17 4 12"/></svg>
+            Gender
+          </li>
+          <li style="font-size:.8rem;color:var(--text-muted);display:flex;align-items:center;gap:6px">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;color:var(--primary)"><polyline points="20 6 9 17 4 12"/></svg>
+            Age
+          </li>
+        </ul>
+      </div>
+      <div class="disclaimer">
+        <strong>Data Protection:</strong> Patient information is stored locally and used only for clinical screening purposes.
+      </div>
+    </div>
+
+  </div>
+</form>
+{% endblock %}

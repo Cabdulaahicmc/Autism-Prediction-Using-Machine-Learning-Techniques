@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Clinical screening support tool — ML-assisted AQ-10 assessment">
+<title>NeuroScreen — Multi-Condition Screening</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<div class="bg-mesh" aria-hidden="true"></div>
+
+<header class="site-header">
+  <div class="header-inner">
+    <div class="brand">
+      <img src="/static/kcg-logo.png" alt="KCG" class="brand-logo" width="48" height="48">
+      <div class="brand-text">
+        <h1>NeuroScreen</h1>
+        <p>Clinical AI screening · Autism · ADHD · Anxiety · ID</p>
+      </div>
+    </div>
+    <div class="header-center">
+      <div class="header-progress" title="Overall screening progress">
+        <div class="header-progress-bar"><div class="header-progress-fill" id="headerProgressFill"></div></div>
+        <span class="header-progress-text" id="headerProgressText">Step 1 of 4</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="icon-btn" onclick="toggleDark()" aria-label="Toggle theme" title="Toggle theme">
+        <i data-lucide="sun-moon"></i>
+      </button>
+      <div class="profile-wrap">
+        <button type="button" class="icon-btn" onclick="toggleProfileMenu()" aria-label="Profile menu" aria-expanded="false" id="profileBtn">
+          <i data-lucide="user-circle"></i>
+        </button>
+        <div class="profile-menu" id="profileMenu">
+          <button type="button" onclick="toggleDark(); toggleProfileMenu()"><i data-lucide="palette"></i> Appearance</button>
+          <a href="/metrics"><i data-lucide="bar-chart-3"></i> Evaluation metrics</a>
+          <button type="button" onclick="document.getElementById('workspaceCard').scrollIntoView({behavior:'smooth'}); toggleProfileMenu()"><i data-lucide="history"></i> Session history</button>
+          <button type="button" onclick="refreshModelInfo(); toggleProfileMenu()"><i data-lucide="refresh-cw"></i> Sync models</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="container">
+<div class="workflow-shell">
+
+  <div class="card workspace-card" id="workspaceCard">
+    <div class="workspace-top">
+      <div class="workspace-title">
+        <i data-lucide="layout-dashboard"></i>
+        <h2>Workspace</h2>
+      </div>
+      <div class="workspace-actions">
+        <button type="button" class="btn-ghost" onclick="saveDraft()"><i data-lucide="save"></i> Save</button>
+        <button type="button" class="btn-ghost" onclick="downloadLastResult()"><i data-lucide="download"></i> Export</button>
+        <button type="button" class="btn-ghost" onclick="refreshModelInfo()"><i data-lucide="refresh-cw"></i> Sync</button>
+        <a href="/metrics" class="btn-ghost"><i data-lucide="bar-chart-3"></i> Metrics</a>
+      </div>
+    </div>
+    <div class="model-grid">
+      <div class="model-chip">
+        <div class="model-chip-label">Autism</div>
+        <div class="model-chip-status {{ 'ok' if models_loaded.autism else 'missing' }}">{{ 'Ready' if models_loaded.autism else 'Not loaded' }}</div>
+      </div>
+      <div class="model-chip">
+        <div class="model-chip-label">ADHD</div>
+        <div class="model-chip-status {{ 'ok' if models_loaded.adhd else 'missing' }}">{{ 'Ready' if models_loaded.adhd else 'Not loaded' }}</div>
+      </div>
+      <div class="model-chip">
+        <div class="model-chip-label">Anxiety</div>
+        <div class="model-chip-status {{ 'ok' if models_loaded.anxiety else 'missing' }}">{{ 'Ready' if models_loaded.anxiety else 'Not loaded' }}</div>
+      </div>
+      <div class="model-chip">
+        <div class="model-chip-label">ID</div>
+        <div class="model-chip-status {{ 'ok' if models_loaded.id else 'missing' }}">{{ 'Ready' if models_loaded.id else 'Not loaded' }}</div>
+      </div>
+    </div>
+    <p id="modelInfo" class="mono">Loading…</p>
+    <p class="model-status">
+      Autism: <span class="{{ 'ok' if models_loaded.autism else 'missing' }}">{{ 'ready' if models_loaded.autism else 'missing — run train_model.py' }}</span> ·
+      ADHD: <span class="{{ 'ok' if models_loaded.adhd else 'missing' }}">{{ 'ready' if models_loaded.adhd else 'missing — run train_adhd.py' }}</span> ·
+      Anxiety: <span class="{{ 'ok' if models_loaded.anxiety else 'missing' }}">{{ 'ready' if models_loaded.anxiety else 'missing — run train_anxiety.py' }}</span> ·
+      ID: <span class="{{ 'ok' if models_loaded.id else 'missing' }}">{{ 'ready' if models_loaded.id else 'missing — run train_id.py' }}</span>
+    </p>
+    <div class="session-block">
+      <h3>Session history</h3>
+      <p class="sub">Stored only in this browser for your convenience.</p>
+      <div id="historyBox" style="margin-top:8px"></div>
+    </div>
+  </div>
+
+  <div class="card progress-card">
+    <div class="progress-main">
+      <div class="progress-label-row">
+        <span id="progressStepLabel">Autism screening — in progress</span>
+        <span class="progress-pct" id="progressPct">0%</span>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+    </div>
+    <div class="progress-stats">
+      <div class="progress-stat">
+        <div class="progress-stat-val" id="progressCurrent">1</div>
+        <div class="progress-stat-label">Current step</div>
+      </div>
+      <div class="progress-stat">
+        <div class="progress-stat-val" id="progressAnswered">0</div>
+        <div class="progress-stat-label">Responses</div>
+      </div>
+      <div class="progress-stat">
+        <div class="progress-stat-val" id="progressRemaining">38</div>
+        <div class="progress-stat-label">Remaining</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tab-bar" role="tablist">
+    <button type="button" class="tab-btn active" role="tab" onclick="showTab('autism', this)" data-tab="autism"><i data-lucide="brain"></i> Autism (AQ-10)</button>
+    <button type="button" class="tab-btn" role="tab" onclick="showTab('adhd', this)" data-tab="adhd"><i data-lucide="zap"></i> ADHD</button>
+    <button type="button" class="tab-btn" role="tab" onclick="showTab('anxiety', this)" data-tab="anxiety"><i data-lucide="heart-pulse"></i> Anxiety</button>
+    <button type="button" class="tab-btn" role="tab" onclick="showTab('id', this)" data-tab="id"><i data-lucide="book-open"></i> Intellectual Disability</button>
+  </div>
+
+  <div id="panel-autism" class="tab-panel active">
+  <div class="card">
+    <div class="section-head">
+      <div>
+        <span class="section-id">Demographics</span>
+        <h2 style="margin-top:10px">Autism screening — patient information</h2>
+        <p class="sub">Values align with the autism training dataset.</p>
+      </div>
+    </div>
+    <div class="grid-3">
+      <div class="field">
+        <label for="age">Age</label>
+        <div class="field-input-wrap">
+          <i data-lucide="calendar" class="field-icon"></i>
+          <input type="number" id="age" placeholder="e.g. 26" min="1" max="120" value="26">
+        </div>
+      </div>
+      <div class="field">
+        <label for="gender">Gender</label>
+        <div class="field-input-wrap">
+          <i data-lucide="user" class="field-icon"></i>
+          <select id="gender">
+          {% for label in category_encode.get('gender', ['f', 'm']) %}
+          <option value="{{ loop.index0 }}">{{ label }}</option>
+          {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="jundice">Jaundice at birth</label>
+        <div class="field-input-wrap">
+          <i data-lucide="baby" class="field-icon"></i>
+          <select id="jundice">
+          {% for label in category_encode.get('jundice', ['no', 'yes']) %}
+          <option value="{{ loop.index0 }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="austim">Family history of autism</label>
+        <select id="austim">
+          {% for label in category_encode.get('austim', ['no', 'yes']) %}
+          <option value="{{ loop.index0 }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="used_app_before">Prior app use</label>
+        <select id="used_app_before">
+          {% for label in category_encode.get('used_app_before', ['no', 'yes']) %}
+          <option value="{{ loop.index0 }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="relation">Respondent relation</label>
+        <select id="relation">
+          {% for label in category_encode.get('relation', ['Parent', 'Self', 'Health care professional', 'Other']) %}
+          <option value="{{ loop.index0 }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="ethnicity">Ethnicity</label>
+        <select id="ethnicity">
+          {% for label in category_encode.get('ethnicity', ['(run train_model.py for full list)']) %}
+          <option value="{{ loop.index0 }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field span-full">
+        <label for="contry_of_res">Country of residence</label>
+        <div class="field-input-wrap">
+          <i data-lucide="globe" class="field-icon"></i>
+          <select id="contry_of_res">
+          {% for label in category_encode.get('contry_of_res', ['(run train_model.py for full list)']) %}
+          <option value="{{ loop.index0 }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-head">
+      <div>
+        <span class="section-id">Instrument</span>
+        <h2 style="margin-top:10px">AQ-10 questionnaire</h2>
+        <p class="sub">For each statement, select 1 (Yes / Agree) or 0 (No / Disagree).</p>
+      </div>
+    </div>
+    <div class="q-grid" id="questions">
+      {% for q in questions %}
+      <div class="q-card" style="--stagger: {{ loop.index0 }}" data-q-id="autism-{{ loop.index }}">
+        <div class="q-card-top">
+          <span class="q-badge">Q{{ loop.index }}</span>
+          <p class="q-text">{{ q }}</p>
+        </div>
+        <div class="toggle-group">
+          <button type="button" class="toggle-btn" onclick="setScore({{ loop.index }}, 0, this)">No — Disagree</button>
+          <button type="button" class="toggle-btn active" onclick="setScore({{ loop.index }}, 1, this)">Yes — Agree</button>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  </div>
+
+  <div id="panel-adhd" class="tab-panel">
+  <div class="card">
+    <div class="section-head">
+      <div>
+        <span class="section-id">Demographics</span>
+        <h2 style="margin-top:10px">ADHD screening — patient information</h2>
+      </div>
+    </div>
+    <div class="grid-3">
+      <div class="field"><label for="adhd_age">Age</label><input type="number" id="adhd_age" min="1" max="120" value="12"></div>
+      <div class="field"><label for="adhd_gender">Gender (1=M, 2=F)</label><input type="number" id="adhd_gender" min="1" max="2" value="1"></div>
+      <div class="field">
+        <label for="Educational_Level">Education level</label>
+        <select id="Educational_Level">
+          {% for label in adhd_encode.get('Educational_Level', ['Primary','Kindergarten','Middle','Secondary','Working','University','Not Working']) %}
+          <option value="{{ loop.index0 }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="Family_History">Family history</label>
+        <select id="Family_History">
+          {% for label in adhd_encode.get('Family_History', ['No','Yes','Unknown']) %}
+          <option value="{{ loop.index0 }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field"><label for="Sleep_Hours">Sleep hours</label><input type="number" id="Sleep_Hours" step="0.5" min="0" max="24" value="8"></div>
+      <div class="field"><label for="Daily_Activity_Hours">Daily activity hours</label><input type="number" id="Daily_Activity_Hours" step="0.5" min="0" max="24" value="6"></div>
+      <div class="field"><label for="Daily_Phone_Usage_Hours">Phone usage (hrs/day)</label><input type="number" id="Daily_Phone_Usage_Hours" step="0.1" min="0" max="24" value="2"></div>
+      <div class="field"><label for="Daily_Walking_Running_Hours">Walking/running (hrs/day)</label><input type="number" id="Daily_Walking_Running_Hours" step="0.1" min="0" max="24" value="1"></div>
+      <div class="field"><label for="Focus_Score_Video">Focus score (0–10)</label><input type="number" id="Focus_Score_Video" min="0" max="10" value="5"></div>
+      <div class="field"><label for="Daily_Coffee_Tea_Consumption">Coffee/tea cups</label><input type="number" id="Daily_Coffee_Tea_Consumption" min="0" max="10" value="0"></div>
+      <div class="field"><label for="Difficulty_Organizing_Tasks">Difficulty organizing (0/1)</label><input type="number" id="Difficulty_Organizing_Tasks" min="0" max="1" value="0"></div>
+      <div class="field"><label for="Learning_Difficulties">Learning difficulties (0/1)</label><input type="number" id="Learning_Difficulties" min="0" max="1" value="0"></div>
+      <div class="field"><label for="Anxiety_Depression_Levels">Anxiety/depression level (0–3)</label><input type="number" id="Anxiety_Depression_Levels" min="0" max="3" value="0"></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="section-head">
+      <div>
+        <span class="section-id">Instrument</span>
+        <h2 style="margin-top:10px">ADHD symptom checklist</h2>
+        <p class="sub">Rate each item 0 (never) to 3 (very often).</p>
+      </div>
+    </div>
+    <div class="q-grid">
+      {% for q in adhd_questions %}
+      {% set qkey = 'Q1_' ~ loop.index if loop.index <= 9 else 'Q2_' ~ (loop.index - 9) %}
+      <div class="q-card" style="--stagger: {{ loop.index0 }}" data-q-id="adhd-{{ qkey }}">
+        <div class="q-card-top">
+          <span class="q-badge">{{ qkey }}</span>
+          <p class="q-text">{{ q }}</p>
+        </div>
+        <div class="q-scale-btns toggle-group" data-q="{{ qkey }}">
+          {% for v in range(4) %}
+          <button type="button" class="toggle-btn{% if v == 0 %} active{% endif %}" onclick="setAdhdScore('{{ qkey }}', {{ v }}, this)">{{ v }}</button>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  </div>
+
+  <div id="panel-anxiety" class="tab-panel">
+  <div class="card">
+    <div class="section-head">
+      <div>
+        <span class="section-id">Demographics</span>
+        <h2 style="margin-top:10px">Anxiety screening — patient information</h2>
+        <p class="sub">Model predicts elevated anxiety (score ≥ 10) from lifestyle and wellbeing factors.</p>
+      </div>
+    </div>
+    <div class="grid-3">
+      <div class="field"><label for="anxiety_age">Age</label><input type="number" id="anxiety_age" min="1" max="120" value="30"></div>
+      <div class="field">
+        <label for="anxiety_gender">Gender</label>
+        <select id="anxiety_gender">
+          {% for label in anxiety_encode.get('Gender', ['Male','Female','Non-Binary','Other']) %}
+          <option value="{{ loop.index0 }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="Education_Level">Education</label>
+        <select id="Education_Level">
+          {% for label in anxiety_encode.get('Education_Level', ['Bachelor\'s','Master\'s','High School','Other','PhD']) %}
+          <option value="{{ loop.index0 }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="Employment_Status">Employment</label>
+        <select id="Employment_Status">
+          {% for label in anxiety_encode.get('Employment_Status', ['Unemployed','Retired','Employed','Student']) %}
+          <option value="{{ loop.index0 }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field"><label for="anxiety_sleep">Sleep hours</label><input type="number" id="anxiety_sleep" step="0.1" min="0" max="24" value="7"></div>
+      <div class="field"><label for="Physical_Activity_Hrs">Physical activity (hrs)</label><input type="number" id="Physical_Activity_Hrs" step="0.1" min="0" max="24" value="1"></div>
+      <div class="field"><label for="Social_Support_Score">Social support (0–10)</label><input type="number" id="Social_Support_Score" min="0" max="10" value="5"></div>
+      <div class="field"><label for="Depression_Score">Depression score (0–20)</label><input type="number" id="Depression_Score" min="0" max="20" value="5"></div>
+      <div class="field"><label for="Stress_Level">Stress level (0–10)</label><input type="number" id="Stress_Level" min="0" max="10" value="5"></div>
+      <div class="field"><label for="Family_History_Mental_Illness">Family mental illness (0/1)</label><input type="number" id="Family_History_Mental_Illness" min="0" max="1" value="0"></div>
+      <div class="field"><label for="Chronic_Illnesses">Chronic illnesses (0/1)</label><input type="number" id="Chronic_Illnesses" min="0" max="1" value="0"></div>
+      <div class="field"><label for="Therapy">In therapy (0/1)</label><input type="number" id="Therapy" min="0" max="1" value="0"></div>
+      <div class="field"><label for="Meditation">Meditation practice (0/1)</label><input type="number" id="Meditation" min="0" max="1" value="0"></div>
+      <div class="field"><label for="Financial_Stress">Financial stress (0–10)</label><input type="number" id="Financial_Stress" min="0" max="10" value="5"></div>
+      <div class="field"><label for="Work_Stress">Work stress (0–10)</label><input type="number" id="Work_Stress" min="0" max="10" value="5"></div>
+      <div class="field"><label for="Self_Esteem_Score">Self-esteem (0–10)</label><input type="number" id="Self_Esteem_Score" min="0" max="10" value="5"></div>
+      <div class="field"><label for="Life_Satisfaction_Score">Life satisfaction (0–10)</label><input type="number" id="Life_Satisfaction_Score" min="0" max="10" value="5"></div>
+      <div class="field"><label for="Loneliness_Score">Loneliness (0–10)</label><input type="number" id="Loneliness_Score" min="0" max="10" value="5"></div>
+    </div>
+  </div>
+  </div>
+
+  <div id="panel-id" class="tab-panel">
+  <div class="card">
+    <div class="section-head">
+      <div>
+        <span class="section-id">Demographics</span>
+        <h2 style="margin-top:10px">Intellectual Disability screening — patient information</h2>
+        <p class="sub">Structured like the ID training dataset (AQ-style scores + demographics).</p>
+      </div>
+    </div>
+    <div class="grid-3">
+      <div class="field"><label for="id_age">Age</label><input type="number" id="id_age" step="0.1" min="1" max="120" value="26"></div>
+      <div class="field">
+        <label for="id_gender">Gender</label>
+        <select id="id_gender">
+          {% for label in id_encode.get('gender', ['f', 'm']) %}
+          <option value="{{ loop.index0 }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="id_jaundice">Jaundice at birth</label>
+        <select id="id_jaundice">
+          {% for label in id_encode.get('jaundice', ['no', 'yes']) %}
+          <option value="{{ loop.index0 }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="id_austim">Family history of autism</label>
+        <select id="id_austim">
+          {% for label in id_encode.get('austim', ['no', 'yes']) %}
+          <option value="{{ loop.index0 }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="id_used_app_before">Prior app use</label>
+        <select id="id_used_app_before">
+          {% for label in id_encode.get('used_app_before', ['no', 'yes']) %}
+          <option value="{{ loop.index0 }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="id_relation">Respondent relation</label>
+        <select id="id_relation">
+          {% for label in id_encode.get('relation', ['Self', 'Parent', 'Relative', 'Health care professional', 'Others']) %}
+          <option value="{{ loop.index0 }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="id_ethnicity">Ethnicity</label>
+        <select id="id_ethnicity">
+          {% for label in id_encode.get('ethnicity', ['(run train_id.py for full list)']) %}
+          <option value="{{ loop.index0 }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field" style="grid-column: 1 / -1;">
+        <label for="id_contry_of_res">Country of residence</label>
+        <select id="id_contry_of_res">
+          {% for label in id_encode.get('contry_of_res', ['(run train_id.py for full list)']) %}
+          <option value="{{ loop.index0 }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="section-head">
+      <div>
+        <span class="section-id">Instrument</span>
+        <h2 style="margin-top:10px">Screening questionnaire (AQ-style)</h2>
+        <p class="sub">For each statement, select 1 (Yes / Agree) or 0 (No / Disagree).</p>
+      </div>
+    </div>
+    <div class="q-grid">
+      {% for q in questions %}
+      <div class="q-card" style="--stagger: {{ loop.index0 }}" data-q-id="id-{{ loop.index }}">
+        <div class="q-card-top">
+          <span class="q-badge">Q{{ loop.index }}</span>
+          <p class="q-text">{{ q }}</p>
+        </div>
+        <div class="toggle-group">
+          <button type="button" class="toggle-btn" onclick="setIdScore({{ loop.index }}, 0, this)">No — Disagree</button>
+          <button type="button" class="toggle-btn active" onclick="setIdScore({{ loop.index }}, 1, this)">Yes — Agree</button>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  </div>
+
+  <div class="loading-panel" id="loading" role="status" aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <span class="loading-text">Running inference on your local model…</span>
+  </div>
+
+  <div class="card result-box" id="resultBox">
+    <div class="section-head">
+      <div>
+        <span class="section-id">Combined output</span>
+        <h2 style="margin-top:10px">Multi-condition screening results</h2>
+      </div>
+    </div>
+
+    <div class="summary-banner" id="summaryBanner">—</div>
+    <div class="results-grid" id="resultsGrid"></div>
+
+    <div class="btn-row">
+      <button type="button" class="btn-sec" onclick="downloadLastResult()"><i data-lucide="file-down"></i> Export PDF report</button>
+    </div>
+
+    <div class="disclaimer">
+      <strong>Important:</strong> This software supports screening only. It is not a medical device and does not replace professional diagnosis. Interpret all outputs with a qualified clinician.
+    </div>
+  </div>
+
+</div><!-- .workflow-shell -->
+</div><!-- .container -->
+
+<nav class="action-bar" aria-label="Screening actions">
+  <div class="action-bar-inner">
+    <div class="action-bar-left">
+      <button type="button" class="btn-action" onclick="saveDraft()"><i data-lucide="save"></i><span class="label-text">Save Draft</span></button>
+      <button type="button" class="btn-action" onclick="resetForm()"><i data-lucide="rotate-ccw"></i><span class="label-text">Reset</span></button>
+    </div>
+    <div class="action-bar-right">
+      <button type="button" class="btn-action" id="btnPrev" onclick="prevTab()"><i data-lucide="chevron-left"></i><span class="label-text">Previous</span></button>
+      <button type="button" class="btn-action" id="btnNext" onclick="nextTab()"><span class="label-text">Next</span><i data-lucide="chevron-right"></i></button>
+      <button type="button" class="btn-submit" onclick="submitPrediction()"><i data-lucide="sparkles"></i><span class="label-text">Run Screening</span></button>
+    </div>
+  </div>
+</nav>
+
+<script src="https://unpkg.com/lucide@latest"></script>
+<script>
+  const scores = {};
+  for (let i = 1; i <= 10; i++) scores['A' + i + '_Score'] = 1;
+  const idScores = {};
+  for (let i = 1; i <= 10; i++) idScores['id_A' + i + '_Score'] = 1;
+  const adhdScores = {};
+  for (let i = 1; i <= 9; i++) { adhdScores['Q1_' + i] = 0; adhdScores['Q2_' + i] = 0; }
+  const HISTORY_KEY = 'neuroscreen_history_v2';
+  const DRAFT_KEY = 'neuroscreen_draft_v1';
+  const TAB_ORDER = ['autism', 'adhd', 'anxiety', 'id'];
+  const TAB_LABELS = { autism: 'Autism (AQ-10)', adhd: 'ADHD', anxiety: 'Anxiety', id: 'Intellectual Disability' };
+  const TOTAL_QUESTIONS = 38;
+  let lastResultPayload = null;
+  let currentTab = 'autism';
+  let interactedQuestions = new Set();
+
+  function initIcons() {
+    if (window.lucide) lucide.createIcons();
+  }
+
+  function toggleProfileMenu() {
+    const menu = document.getElementById('profileMenu');
+    const btn = document.getElementById('profileBtn');
+    const open = menu.classList.toggle('open');
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  document.addEventListener('click', (e) => {
+    const wrap = document.querySelector('.profile-wrap');
+    if (wrap && !wrap.contains(e.target)) {
+      document.getElementById('profileMenu').classList.remove('open');
+      document.getElementById('profileBtn').setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  function showTab(name, btn) {
+    currentTab = name;
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('panel-' + name).classList.add('active');
+    if (btn) btn.classList.add('active');
+    else document.querySelector('.tab-btn[data-tab="' + name + '"]')?.classList.add('active');
+    updateProgress();
+    updateNavButtons();
+    initIcons();
+  }
+
+  function updateNavButtons() {
+    const idx = TAB_ORDER.indexOf(currentTab);
+    document.getElementById('btnPrev').disabled = idx <= 0;
+    document.getElementById('btnNext').disabled = idx >= TAB_ORDER.length - 1;
+  }
+
+  function prevTab() {
+    const idx = TAB_ORDER.indexOf(currentTab);
+    if (idx > 0) {
+      const name = TAB_ORDER[idx - 1];
+      showTab(name, document.querySelector('.tab-btn[data-tab="' + name + '"]'));
+      document.getElementById('panel-' + name).scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  function nextTab() {
+    const idx = TAB_ORDER.indexOf(currentTab);
+    if (idx < TAB_ORDER.length - 1) {
+      const name = TAB_ORDER[idx + 1];
+      showTab(name, document.querySelector('.tab-btn[data-tab="' + name + '"]'));
+      document.getElementById('panel-' + name).scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  function markQuestion(btn) {
+    const card = btn.closest('.q-card');
+    if (card) {
+      card.classList.add('answered');
+      const qid = card.dataset.qId;
+      if (qid) interactedQuestions.add(qid);
+    }
+    updateProgress();
+  }
+
+  function updateProgress() {
+    const tabIdx = TAB_ORDER.indexOf(currentTab);
+    const stepPct = ((tabIdx + 1) / TAB_ORDER.length) * 100;
+    const qPct = (interactedQuestions.size / TOTAL_QUESTIONS) * 100;
+    const overall = Math.round(Math.min(100, stepPct * 0.4 + qPct * 0.6));
+
+    document.getElementById('progressFill').style.width = overall + '%';
+    document.getElementById('headerProgressFill').style.width = overall + '%';
+    document.getElementById('progressPct').textContent = overall + '%';
+    document.getElementById('progressCurrent').textContent = tabIdx + 1;
+    document.getElementById('progressAnswered').textContent = interactedQuestions.size;
+    document.getElementById('progressRemaining').textContent = Math.max(0, TOTAL_QUESTIONS - interactedQuestions.size);
+    document.getElementById('progressStepLabel').textContent = TAB_LABELS[currentTab] + ' — in progress';
+    document.getElementById('headerProgressText').textContent = 'Step ' + (tabIdx + 1) + ' of ' + TAB_ORDER.length;
+  }
+
+  function saveDraft() {
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({
+        scores, idScores, adhdScores, currentTab,
+        interacted: Array.from(interactedQuestions),
+        fields: collectFieldValues()
+      }));
+      const btn = document.querySelector('.action-bar .btn-action');
+      if (btn) { btn.style.borderColor = 'var(--success)'; setTimeout(() => btn.style.borderColor = '', 1200); }
+    } catch(e) {}
+  }
+
+  function collectFieldValues() {
+    const vals = {};
+    document.querySelectorAll('input, select').forEach(el => {
+      if (el.id) vals[el.id] = el.value;
+    });
+    return vals;
+  }
+
+  function loadDraft() {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      if (d.scores) Object.assign(scores, d.scores);
+      if (d.idScores) Object.assign(idScores, d.idScores);
+      if (d.adhdScores) Object.assign(adhdScores, d.adhdScores);
+      if (d.interacted) interactedQuestions = new Set(d.interacted);
+      if (d.fields) {
+        Object.entries(d.fields).forEach(([id, val]) => {
+          const el = document.getElementById(id);
+          if (el) el.value = val;
+        });
+      }
+      if (d.currentTab) showTab(d.currentTab);
+      restoreToggleStates();
+      updateProgress();
+    } catch(e) {}
+  }
+
+  function restoreToggleStates() {
+    document.querySelectorAll('.q-card').forEach(card => {
+      const qid = card.dataset.qId;
+      if (!qid || !interactedQuestions.has(qid)) return;
+      card.classList.add('answered');
+    });
+  }
+
+  function resetForm() {
+    if (!confirm('Reset all form data to defaults?')) return;
+    try { localStorage.removeItem(DRAFT_KEY); } catch(e) {}
+    location.reload();
+  }
+
+  function setScore(idx, val, btn) {
+    scores['A' + idx + '_Score'] = val;
+    const group = btn.closest('.toggle-group');
+    group.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    markQuestion(btn);
+  }
+
+  function setIdScore(idx, val, btn) {
+    idScores['id_A' + idx + '_Score'] = val;
+    const group = btn.closest('.toggle-group');
+    group.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    markQuestion(btn);
+  }
+
+  function setAdhdScore(key, val, btn) {
+    adhdScores[key] = val;
+    const group = btn.closest('.toggle-group');
+    group.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    markQuestion(btn);
+  }
+
+  function valNum(id, fallback) {
+    const el = document.getElementById(id);
+    if (!el) return fallback;
+    const v = el.type === 'number' ? parseFloat(el.value) : parseInt(el.value, 10);
+    return isNaN(v) ? fallback : v;
+  }
+
+  function toggleDark() {
+    document.body.classList.toggle('dark');
+    try { localStorage.setItem('asd_ml_dark', document.body.classList.contains('dark') ? '1' : '0'); } catch(e) {}
+  }
+  try { if (localStorage.getItem('asd_ml_dark') === '1') document.body.classList.add('dark'); } catch(e) {}
+
+  async function refreshModelInfo() {
+    const el = document.getElementById('modelInfo');
+    try {
+      const r = await fetch('/model-info');
+      const j = await r.json();
+      const parts = Object.entries(j).map(([k, v]) =>
+        k + ': ' + (v.error ? 'missing' : v.model_type + ' (' + v.n_features + ' features)')
+      );
+      el.textContent = parts.join(' | ');
+    } catch (e) {
+      el.textContent = 'Could not load /model-info';
+    }
+  }
+  refreshModelInfo();
+
+  function renderHistory() {
+    const box = document.getElementById('historyBox');
+    let rows = [];
+    try { rows = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); } catch(e) {}
+    if (!rows.length) { box.innerHTML = '<p class="sub" style="margin:0">No prior runs in this session.</p>'; return; }
+    box.innerHTML = rows.slice(0, 8).map(h =>
+      '<div class="hist-item">' + h.time + ' — ' + h.summary + '</div>'
+    ).join('');
+  }
+  renderHistory();
+
+  function pushHistory(data) {
+    let rows = [];
+    try { rows = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); } catch(e) {}
+    const flags = (data.summary && data.summary.flags.length) ? data.summary.flags.join(', ') : 'none flagged';
+    rows.unshift({ time: new Date().toLocaleString(), summary: flags });
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(rows.slice(0, 20))); } catch(e) {}
+    renderHistory();
+  }
+
+  async function downloadLastResult() {
+    if (!lastResultPayload) { alert('Run an analysis first.'); return; }
+    try {
+      const resp = await fetch('/export/pdf', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(lastResultPayload),
+      });
+      if (!resp.ok) {
+        const err = await resp.json().catch(() => ({}));
+        alert('Export failed: ' + (err.error || resp.statusText));
+        return;
+      }
+      const blob = await resp.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'neuroscreen_combined_report.pdf';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    } catch (e) {
+      alert('Could not export PDF. Is the Flask server running?\n' + e);
+    }
+  }
+
+  function buildPayload() {
+    return {
+      ...scores,
+      age: valNum('age', 26),
+      gender: valNum('gender', 0),
+      jundice: valNum('jundice', 0),
+      austim: valNum('austim', 0),
+      used_app_before: valNum('used_app_before', 0),
+      relation: valNum('relation', 0),
+      ethnicity: valNum('ethnicity', 0),
+      contry_of_res: valNum('contry_of_res', 0),
+      ...adhdScores,
+      adhd_age: valNum('adhd_age', 12),
+      adhd_gender: valNum('adhd_gender', 1),
+      Educational_Level: valNum('Educational_Level', 0),
+      Family_History: valNum('Family_History', 0),
+      Sleep_Hours: valNum('Sleep_Hours', 8),
+      Daily_Activity_Hours: valNum('Daily_Activity_Hours', 6),
+      Daily_Phone_Usage_Hours: valNum('Daily_Phone_Usage_Hours', 2),
+      Daily_Walking_Running_Hours: valNum('Daily_Walking_Running_Hours', 1),
+      Focus_Score_Video: valNum('Focus_Score_Video', 5),
+      Daily_Coffee_Tea_Consumption: valNum('Daily_Coffee_Tea_Consumption', 0),
+      Difficulty_Organizing_Tasks: valNum('Difficulty_Organizing_Tasks', 0),
+      Learning_Difficulties: valNum('Learning_Difficulties', 0),
+      Anxiety_Depression_Levels: valNum('Anxiety_Depression_Levels', 0),
+      anxiety_age: valNum('anxiety_age', 30),
+      Gender: valNum('anxiety_gender', 0),
+      Education_Level: valNum('Education_Level', 0),
+      Employment_Status: valNum('Employment_Status', 0),
+      anxiety_sleep: valNum('anxiety_sleep', 7),
+      Physical_Activity_Hrs: valNum('Physical_Activity_Hrs', 1),
+      Social_Support_Score: valNum('Social_Support_Score', 5),
+      Depression_Score: valNum('Depression_Score', 5),
+      Stress_Level: valNum('Stress_Level', 5),
+      Family_History_Mental_Illness: valNum('Family_History_Mental_Illness', 0),
+      Chronic_Illnesses: valNum('Chronic_Illnesses', 0),
+      Therapy: valNum('Therapy', 0),
+      Meditation: valNum('Meditation', 0),
+      Financial_Stress: valNum('Financial_Stress', 5),
+      Work_Stress: valNum('Work_Stress', 5),
+      Self_Esteem_Score: valNum('Self_Esteem_Score', 5),
+      Life_Satisfaction_Score: valNum('Life_Satisfaction_Score', 5),
+      Loneliness_Score: valNum('Loneliness_Score', 5),
+      ...idScores,
+      id_age: valNum('id_age', 26),
+      id_gender: valNum('id_gender', 0),
+      id_jaundice: valNum('id_jaundice', 0),
+      id_austim: valNum('id_austim', 0),
+      id_used_app_before: valNum('id_used_app_before', 0),
+      id_relation: valNum('id_relation', 0),
+      id_ethnicity: valNum('id_ethnicity', 0),
+      id_contry_of_res: valNum('id_contry_of_res', 0),
+    };
+  }
+
+  async function submitPrediction() {
+    const loadEl = document.getElementById('loading');
+    loadEl.classList.add('is-visible');
+    document.getElementById('resultBox').classList.remove('show');
+
+    try {
+      const resp = await fetch('/predict/all', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(buildPayload())
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        const msg = data.details ? JSON.stringify(data.details) : (data.error || 'Request failed');
+        alert('Error: ' + msg);
+        return;
+      }
+      lastResultPayload = data;
+      showResult(data);
+      pushHistory(data);
+    } catch(e) {
+      alert('Network error. Is the Flask server running?\n' + e);
+    } finally {
+      loadEl.classList.remove('is-visible');
+    }
+  }
+
+  function renderResultCard(key, r) {
+    const badgeClass = 'badge-' + r.risk_level.toLowerCase();
+    return '<div class="result-card ' + key + '">' +
+      '<h3>' + r.condition + '</h3>' +
+      '<div style="font-size:1.1rem;font-weight:700;margin:0.4rem 0">' + r.label + '</div>' +
+      '<span class="result-badge ' + badgeClass + '">' + r.risk_level + ' risk</span>' +
+      '<div class="prob-bar-wrap" style="margin-top:0.75rem">' +
+        '<div class="prob-bar-label"><span>Positive indicator</span><span>' + r.probability.positive + '%</span></div>' +
+        '<div class="prob-bar-track"><div class="prob-bar-fill" style="width:' + r.probability.positive + '%;background:linear-gradient(90deg,#0F766E,#14B8A6)"></div></div>' +
+      '</div>' +
+      '<p class="sub" style="margin-top:0.5rem;font-size:0.78rem">Model: ' + r.model_hint + '</p>' +
+    '</div>';
+  }
+
+  function showResult(data) {
+    const box = document.getElementById('resultBox');
+    const preds = data.predictions || {};
+    const summary = data.summary || {};
+
+    let banner = 'Screened ' + (summary.total_screened || 0) + ' condition(s).';
+    if (summary.flags && summary.flags.length) {
+      banner += ' Positive indicators: ' + summary.flags.join(', ') + '.';
+    } else {
+      banner += ' No positive indicators detected.';
+    }
+    if (summary.high_risk && summary.high_risk.length) {
+      banner += ' High risk: ' + summary.high_risk.join(', ') + '.';
+    }
+    if (data.errors && Object.keys(data.errors).length) {
+      banner += ' Warnings: ' + Object.keys(data.errors).join(', ') + ' not available.';
+    }
+    document.getElementById('summaryBanner').textContent = banner;
+
+    const order = ['autism', 'adhd', 'anxiety', 'id'];
+    document.getElementById('resultsGrid').innerHTML = order
+      .filter(k => preds[k])
+      .map(k => renderResultCard(k, preds[k]))
+      .join('');
+
+    box.classList.remove('show');
+    void box.offsetWidth;
+    box.classList.add('show');
+    box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    initIcons();
+  }
+
+  loadDraft();
+  updateProgress();
+  updateNavButtons();
+  initIcons();
+</script>
+</body>
+</html>

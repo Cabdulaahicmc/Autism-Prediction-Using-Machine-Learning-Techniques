@@ -1,0 +1,279 @@
+{% extends 'base.html' %}
+{% block title %}Report #{{ row.id }} — {{ row.full_name }}{% endblock %}
+{% block breadcrumb %}Reports / #{{ row.id }}{% endblock %}
+
+{% block content %}
+
+<!-- Page header -->
+<div class="page-header" style="padding-bottom:4px">
+  <div class="page-header-text">
+    <h1>Clinical Assessment Report</h1>
+    <p>{{ row.condition_type|upper if row.condition_type != 'all' else 'All Conditions' }} — {{ row.created_at[:16] }}</p>
+  </div>
+  <div class="page-actions">
+    <a href="/members/clients/{{ row.client_id }}" class="btn btn-ghost">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      Client File
+    </a>
+    <a href="/assessment/new/{{ row.client_id }}" class="btn btn-outline">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px"><path d="M12 2L2 7l10 5 10-5-10-5z"/></svg>
+      New Assessment
+    </a>
+    <button class="btn btn-primary" onclick="window.print()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+      Print Report
+    </button>
+  </div>
+</div>
+
+<div style="display:grid;grid-template-columns:1fr 300px;gap:20px;align-items:flex-start">
+
+  <!-- Main report -->
+  <div style="display:flex;flex-direction:column;gap:18px">
+
+    <!-- Result card -->
+    <div class="card" style="border-top:4px solid {% if row.risk_level=='High' or row.risk_level=='Very High' %}var(--danger){% elif row.risk_level=='Moderate' %}var(--warning){% else %}var(--success){% endif %}">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:20px">
+        <div>
+          <div style="font-size:.75rem;text-transform:uppercase;letter-spacing:.8px;color:var(--text-muted);font-weight:600;margin-bottom:4px">
+            {% if row.condition_type == 'autism' %}Autism Spectrum Condition (AQ-10)
+            {% elif row.condition_type == 'adhd' %}ADHD Screening
+            {% elif row.condition_type == 'anxiety' %}Anxiety Disorder Screening
+            {% elif row.condition_type == 'id' %}Intellectual Disability Screening
+            {% else %}Combined Neurodevelopmental Screening{% endif %}
+          </div>
+          <div style="font-size:1.9rem;font-weight:800;color:var(--text);line-height:1.1">{{ row.result_label }}</div>
+          <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <span class="risk-{{ row.risk_level|lower|replace(' ','') }}">{{ row.risk_level }} Risk</span>
+            <span style="color:var(--text-muted);font-size:.82rem">Assessed {{ row.created_at[:10] }}</span>
+            <span style="color:var(--text-muted);font-size:.82rem">by {{ row.doctor_name or 'Unknown' }}</span>
+          </div>
+        </div>
+        <div style="text-align:center;background:var(--bg);border-radius:16px;padding:18px 24px;min-width:120px">
+          <div style="font-size:2.4rem;font-weight:900;
+            color:{% if row.risk_level=='High' or row.risk_level=='Very High' %}var(--danger){% elif row.risk_level=='Moderate' %}var(--warning){% else %}var(--success){% endif %}">
+            {{ "%.0f"|format(row.confidence) }}%
+          </div>
+          <div style="font-size:.72rem;color:var(--text-muted);font-weight:600;text-transform:uppercase;letter-spacing:.5px">Confidence</div>
+        </div>
+      </div>
+
+      <!-- Probability bars -->
+      <div style="display:flex;flex-direction:column;gap:10px">
+        {% set pos = result_data.get('probability', {}).get('positive', row.confidence|float) %}
+        {% set neg = result_data.get('probability', {}).get('negative', 100 - row.confidence|float) %}
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:.8rem;margin-bottom:4px">
+            <span style="font-weight:600;color:var(--danger)">
+              {% if row.condition_type == 'autism' %}ASD Detected{% elif row.condition_type == 'adhd' %}ADHD Detected{% elif row.condition_type == 'anxiety' %}Anxiety Detected{% elif row.condition_type == 'id' %}ID Detected{% else %}Positive{% endif %}
+            </span>
+            <span style="font-weight:700">{{ "%.1f"|format(pos) }}%</span>
+          </div>
+          <div class="progress-bar"><div class="progress-fill" style="width:{{ pos }}%;background:var(--danger)"></div></div>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:.8rem;margin-bottom:4px">
+            <span style="font-weight:600;color:var(--success)">
+              {% if row.condition_type == 'autism' %}No ASD{% elif row.condition_type == 'adhd' %}No ADHD{% elif row.condition_type == 'anxiety' %}No Anxiety{% elif row.condition_type == 'id' %}No ID{% else %}Negative{% endif %}
+            </span>
+            <span style="font-weight:700">{{ "%.1f"|format(neg) }}%</span>
+          </div>
+          <div class="progress-bar"><div class="progress-fill" style="width:{{ neg }}%;background:var(--success)"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Patient information -->
+    <div class="card">
+      <div class="card-title" style="margin-bottom:14px">Patient Information</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px">
+        <div class="info-item">
+          <div class="info-label">Full Name</div>
+          <div class="info-value">{{ row.full_name }}</div>
+        </div>
+        <div class="info-item">
+          <div class="info-label">Patient ID</div>
+          <div class="info-value" style="font-family:monospace;color:var(--primary)">{{ row.patient_id }}</div>
+        </div>
+        <div class="info-item">
+          <div class="info-label">Age</div>
+          <div class="info-value">{{ row.age }} years</div>
+        </div>
+        <div class="info-item">
+          <div class="info-label">Gender</div>
+          <div class="info-value">{{ row.gender or '—' }}</div>
+        </div>
+        <div class="info-item">
+          <div class="info-label">Date of Birth</div>
+          <div class="info-value">{{ row.dob or '—' }}</div>
+        </div>
+        <div class="info-item">
+          <div class="info-label">Country</div>
+          <div class="info-value">{{ row.country or '—' }}</div>
+        </div>
+        <div class="info-item">
+          <div class="info-label">Case Number</div>
+          <div class="info-value">{{ row.case_number or '—' }}</div>
+        </div>
+        <div class="info-item">
+          <div class="info-label">Clinician</div>
+          <div class="info-value">{{ row.doctor_name or '—' }}</div>
+        </div>
+      </div>
+      {% if row.reason_for_referral %}
+      <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">
+        <div class="info-label">Reason for Referral</div>
+        <div style="font-size:.9rem;color:var(--text);margin-top:4px;line-height:1.6">{{ row.reason_for_referral }}</div>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- AI Explanation / Feature Importance -->
+    {% if result_data.get('explanation') %}
+    <div class="card">
+      <div class="card-title" style="margin-bottom:14px">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px;color:var(--primary)"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        Clinical Indicators &amp; Key Factors
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        {% for item in result_data.explanation %}
+        <div style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:var(--bg);border-radius:8px">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;color:var(--primary);margin-top:2px;flex-shrink:0"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <span style="font-size:.85rem;color:var(--text);line-height:1.5">{{ item }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Recommendations -->
+    <div class="card">
+      <div class="card-title" style="margin-bottom:14px">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px;color:var(--secondary)"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+        Clinical Recommendations
+      </div>
+      {% set cond = row.condition_type %}
+      {% if cond == 'autism' %}
+        {% set recommendations = [
+          'Refer for comprehensive developmental and psychological evaluation by a specialist.',
+          'Organise a multidisciplinary assessment including speech-language pathology, occupational therapy, and educational psychology.',
+          'Implement Social Communication Intervention (SCI) and Applied Behaviour Analysis (ABA) where appropriate.',
+          'Engage family and caregivers in psychoeducation and support programmes.',
+          'Coordinate with school for an Individualised Education Plan (IEP) if applicable.',
+          'Schedule follow-up in 3 months to review progress and adjust interventions.',
+        ] %}
+      {% elif cond == 'adhd' %}
+        {% set recommendations = [
+          'Conduct comprehensive ADHD diagnostic interview with parent/teacher/self-report questionnaires (Conners, SNAP-IV).',
+          'Evaluate for comorbid conditions: anxiety, mood disorders, learning disabilities, and conduct disorder.',
+          'Consider Cognitive Behavioural Therapy (CBT) as a first-line psychological treatment.',
+          'Discuss psychostimulant medication (methylphenidate, amphetamine salts) with prescribing physician if indicated.',
+          'Implement classroom and workplace accommodations (extended time, reduced distractions, task chunking).',
+          'Provide psychoeducation for family on ADHD management strategies and support structures.',
+        ] %}
+      {% elif cond == 'anxiety' %}
+        {% set recommendations = [
+          'Initiate structured clinical interview using GAD-7 and/or Hamilton Anxiety Scale for severity grading.',
+          'Consider Cognitive Behavioural Therapy (CBT) as the evidence-based first-line intervention.',
+          'Evaluate suitability for pharmacotherapy (SSRIs, SNRIs) in coordination with a psychiatrist.',
+          'Encourage lifestyle interventions: regular physical activity, mindfulness, and sleep hygiene.',
+          'Screen for co-occurring depression, substance use, and somatic complaints.',
+          'Schedule fortnightly follow-up for the first 2 months, then monthly thereafter.',
+        ] %}
+      {% else %}
+        {% set recommendations = [
+          'Refer for formal assessment using standardised cognitive and adaptive behaviour scales (e.g. Vineland-3, WAIS-IV, WISC-V).',
+          'Engage interdisciplinary team: clinical psychologist, occupational therapist, social worker.',
+          'Assess adaptive functioning across home, school, and community domains.',
+          'Coordinate with educational services for an appropriate learning support plan.',
+          'Provide family-centred support, respite care information, and community resources.',
+          'Establish regular review cycle to assess development and support needs.',
+        ] %}
+      {% endif %}
+      <div style="display:flex;flex-direction:column;gap:8px">
+        {% for rec in recommendations %}
+        <div style="display:flex;gap:12px;padding:10px 14px;background:#EFF6FF;border-left:3px solid var(--secondary);border-radius:0 8px 8px 0">
+          <span style="font-size:.85rem;color:var(--text);line-height:1.6">{{ rec }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% if row.risk_level in ['High', 'Very High'] %}
+      <div style="margin-top:14px;padding:12px 16px;background:#FEF2F2;border-left:3px solid var(--danger);border-radius:0 8px 8px 0;display:flex;align-items:flex-start;gap:10px">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px;color:var(--danger);flex-shrink:0;margin-top:1px"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        <span style="font-size:.84rem;color:#991B1B;font-weight:600;line-height:1.5">High Risk Alert: This result warrants priority clinical follow-up. Please escalate to a senior clinician or specialist within 48 hours.</span>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Disclaimer -->
+    <div class="disclaimer" style="font-size:.78rem;line-height:1.6;color:var(--text-muted)">
+      <strong>Clinical Disclaimer:</strong> This AI-assisted screening report is generated by Nafis Counselling & Therapy Center and is intended exclusively as a decision support tool for qualified clinicians. It does not constitute a clinical diagnosis. Results must be interpreted in conjunction with full clinical assessment, patient history, standardised diagnostic criteria (DSM-5 / ICD-11), and professional judgement. This system uses {{ result_data.get('model_hint', 'machine learning') }} trained on research datasets.
+    </div>
+
+  </div>
+
+  <!-- Right sidebar -->
+  <div style="display:flex;flex-direction:column;gap:16px;position:sticky;top:80px">
+
+    <!-- Summary card -->
+    <div class="card">
+      <div class="card-title" style="margin-bottom:14px">Quick Summary</div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div class="ws-stat"><span class="ws-stat-label">Condition</span>
+          <span class="cond-{{ row.condition_type }}">{{ row.condition_type|upper }}</span>
+        </div>
+        <div class="ws-stat"><span class="ws-stat-label">Result</span>
+          <span style="font-weight:600;font-size:.82rem">{{ row.result_label }}</span>
+        </div>
+        <div class="ws-stat"><span class="ws-stat-label">Risk Level</span>
+          <span class="risk-{{ row.risk_level|lower|replace(' ','') }}">{{ row.risk_level }}</span>
+        </div>
+        <div class="ws-stat"><span class="ws-stat-label">Confidence</span>
+          <span style="font-weight:700;color:var(--primary)">{{ "%.1f"|format(row.confidence) }}%</span>
+        </div>
+        <div class="ws-stat"><span class="ws-stat-label">Model</span>
+          <span style="font-size:.78rem;color:var(--text-muted)">{{ result_data.get('model_hint','RF') }}</span>
+        </div>
+        <div class="ws-stat"><span class="ws-stat-label">Assessed</span>
+          <span style="font-size:.78rem;color:var(--text-muted)">{{ row.created_at[:10] }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Previous assessments -->
+    {% if other_assessments %}
+    <div class="card">
+      <div class="card-title" style="margin-bottom:12px">Other Assessments</div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        {% for oa in other_assessments %}
+        <a href="/reports/{{ oa.id }}" style="text-decoration:none;display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);transition:background .15s" onmouseover="this.style.background='#E2E8F0'" onmouseout="this.style.background='var(--bg)'">
+          <span class="cond-{{ oa.condition_type }}" style="font-size:.72rem;padding:2px 7px">{{ oa.condition_type|upper }}</span>
+          <div style="flex:1;min-width:0">
+            <div style="font-size:.8rem;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ oa.result_label }}</div>
+            <div style="font-size:.72rem;color:var(--text-muted)">{{ oa.created_at[:10] }}</div>
+          </div>
+          <span class="risk-{{ oa.risk_level|lower|replace(' ','') }}" style="font-size:.65rem">{{ oa.risk_level }}</span>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Actions -->
+    <div class="card">
+      <div class="card-title" style="margin-bottom:12px">Actions</div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <button class="btn btn-primary" style="justify-content:center" onclick="window.print()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+          Print / Save PDF
+        </button>
+        <a href="/members/clients/{{ row.client_id }}" class="btn btn-outline" style="justify-content:center">View Client File</a>
+        <a href="/assessment/new/{{ row.client_id }}" class="btn btn-ghost" style="justify-content:center">New Screening</a>
+        <a href="/reports" class="btn btn-ghost" style="justify-content:center">All Reports</a>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+{% endblock %}

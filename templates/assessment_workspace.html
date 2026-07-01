@@ -1,0 +1,626 @@
+{% extends 'base.html' %}
+{% block title %}Assessment — {{ client.full_name }}{% endblock %}
+{% block breadcrumb %}Assessment / {{ condition|upper if condition != 'all' else 'All Conditions' }}{% endblock %}
+
+{% block extra_head %}
+<style>
+.cdss-content { padding: 16px 24px; }
+.workspace-wrap { display: grid; grid-template-columns: 210px 1fr 210px; gap: 14px; height: calc(100vh - 100px); }
+.ws-panel { background: white; border-radius: 16px; border: 1px solid var(--border); padding: 18px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
+.step-content { display: none; flex-direction: column; gap: 0; height: 100%; }
+.step-content.active { display: flex; }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Loading overlay -->
+<div class="loading-overlay" id="loadingOverlay" style="display:none">
+  <div class="spinner"></div>
+  <div class="loading-text">Running AI inference on clinical models…</div>
+</div>
+
+<div class="workspace-wrap" id="workspace">
+
+  <!-- LEFT SIDEBAR -->
+  <div class="ws-panel">
+    <div>
+      <div class="ws-section-title">Patient</div>
+      <div class="patient-mini-name">{{ client.full_name }}</div>
+      <div class="patient-mini-id">{{ client.patient_id }}</div>
+      <div style="margin-top:6px;display:flex;gap:4px;flex-wrap:wrap">
+        <span class="patient-mini-chip">{{ client.gender }}</span>
+        <span class="patient-mini-chip">{{ client.age }} yrs</span>
+      </div>
+    </div>
+
+    <div class="divider" style="margin:0"></div>
+
+    <div>
+      <div class="ws-section-title">Screening</div>
+      <div style="font-weight:700;color:var(--primary);font-size:.9rem;margin-bottom:4px">
+        {% if condition == 'all' %}All Conditions{% elif condition == 'adhd' %}ADHD{% elif condition == 'autism' %}Autism (AQ-10){% elif condition == 'anxiety' %}Anxiety{% else %}Intell. Disability{% endif %}
+      </div>
+      <div style="font-size:.75rem;color:var(--text-muted)">{{ now.strftime('%d %b %Y, %H:%M') }}</div>
+    </div>
+
+    <div class="divider" style="margin:0"></div>
+
+    <!-- Progress circle (SVG) -->
+    <div class="progress-circle-wrap">
+      <svg width="80" height="80" viewBox="0 0 80 80">
+        <circle cx="40" cy="40" r="32" fill="none" stroke="var(--border)" stroke-width="6"/>
+        <circle cx="40" cy="40" r="32" fill="none" stroke="var(--primary)" stroke-width="6"
+          stroke-dasharray="201" stroke-dashoffset="201"
+          stroke-linecap="round" class="progress-ring" id="progressCircle"
+          style="transform-origin:center;transform:rotate(-90deg);transition:stroke-dashoffset .5s"/>
+      </svg>
+      <div style="margin-top:-50px;text-align:center;position:relative;z-index:1">
+        <div class="progress-pct-text" id="progressPct">0%</div>
+      </div>
+      <div style="margin-top:28px;text-align:center" class="progress-pct-lbl" id="progressLabel">Step 1</div>
+    </div>
+
+    <div class="divider" style="margin:0"></div>
+
+    <div>
+      <div class="ws-section-title">Progress</div>
+      <div class="ws-stat"><span class="ws-stat-label">Answered</span><span class="ws-stat-value" id="statAnswered">0</span></div>
+      <div class="ws-stat"><span class="ws-stat-label">Remaining</span><span class="ws-stat-value" id="statRemaining">—</span></div>
+      <div class="ws-stat"><span class="ws-stat-label">Section</span><span class="ws-stat-value" id="statSection">—</span></div>
+    </div>
+
+    <div class="divider" style="margin:0"></div>
+
+    <a href="/assessment/new/{{ client.id }}" class="btn btn-ghost btn-sm" style="font-size:.8rem;justify-content:center">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><polyline points="15 18 9 12 15 6"/></svg>
+      Change Condition
+    </a>
+  </div>
+
+  <!-- CENTER: question cards -->
+  <div style="display:flex;flex-direction:column;gap:12px;min-height:0">
+
+    <!-- Steps dots bar -->
+    <div style="background:white;border-radius:12px;border:1px solid var(--border);padding:14px 20px">
+      <div id="stepsDots" class="steps-bar" style="flex-wrap:wrap;gap:4px"></div>
+      <div style="display:flex;justify-content:space-between;margin-top:8px">
+        <div style="font-size:.75rem;font-weight:600;color:var(--text-muted)" id="stepsText">Demographics</div>
+        <div style="font-size:.75rem;color:var(--text-muted)" id="stepsCount">—</div>
+      </div>
+      <div class="progress-bar" style="margin-top:6px;height:4px"><div class="progress-fill" id="stepsProgressBar" style="width:0%"></div></div>
+    </div>
+
+    <!-- Question display -->
+    <div class="question-card" id="questionCard" style="flex:1;min-height:0;overflow-y:auto">
+
+      <!-- DEMOGRAPHICS STEP -->
+      <div class="step-content active" id="step-demographics">
+        <div class="q-meta">
+          <span class="q-number">Step 1</span>
+          <span class="q-category">Demographics</span>
+        </div>
+        <div class="q-text" style="font-size:.95rem">Patient &amp; clinical demographics</div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;overflow-y:auto;flex:1;padding-right:4px">
+
+          {% if condition in ['autism','id','all'] %}
+          <div class="field"><label>Age</label>
+            <input type="number" id="f_age" value="{{ client.age }}" min="1" max="120">
+          </div>
+          <div class="field"><label>Gender</label>
+            <select id="f_gender">
+              {% for lbl in category_encode.get('gender', ['f','m']) %}
+              <option value="{{ loop.index0 }}" {% if (lbl=='m' and client.gender=='Male') or (lbl=='f' and client.gender=='Female') %}selected{% endif %}>{{ lbl }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field"><label>Jaundice at birth</label>
+            <select id="f_jundice">
+              {% for lbl in category_encode.get('jundice', ['no','yes']) %}<option value="{{ loop.index0 }}">{{ lbl }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field"><label>Family history of autism</label>
+            <select id="f_austim">
+              {% for lbl in category_encode.get('austim', ['no','yes']) %}<option value="{{ loop.index0 }}">{{ lbl }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field"><label>Prior app use</label>
+            <select id="f_used_app_before">
+              {% for lbl in category_encode.get('used_app_before', ['no','yes']) %}<option value="{{ loop.index0 }}">{{ lbl }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field"><label>Respondent relation</label>
+            <select id="f_relation">
+              {% for lbl in category_encode.get('relation', ['Parent','Self','Health care professional','Other']) %}<option value="{{ loop.index0 }}">{{ lbl }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field"><label>Ethnicity</label>
+            <select id="f_ethnicity">
+              {% for lbl in category_encode.get('ethnicity', ['Other']) %}<option value="{{ loop.index0 }}">{{ lbl }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field"><label>Country of residence</label>
+            <select id="f_contry_of_res">
+              {% for lbl in category_encode.get('contry_of_res', ['Somalia']) %}<option value="{{ loop.index0 }}" {% if lbl=='Somalia' %}selected{% endif %}>{{ lbl }}</option>{% endfor %}
+            </select>
+          </div>
+          {% endif %}
+
+          {% if condition in ['adhd','all'] %}
+          <div class="field"><label>Age (ADHD)</label><input type="number" id="f_adhd_age" value="{{ client.age }}" min="1" max="120"></div>
+          <div class="field"><label>Gender (1=M, 2=F)</label><input type="number" id="f_adhd_gender" value="{% if client.gender=='Female' %}2{% else %}1{% endif %}" min="1" max="2"></div>
+          <div class="field"><label>Education level</label>
+            <select id="f_Educational_Level">
+              {% for lbl in adhd_encode.get('Educational_Level', ['Primary','Kindergarten','Middle','Secondary','Working','University','Not Working']) %}<option value="{{ loop.index0 }}">{{ lbl }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field"><label>Family history of ADHD</label>
+            <select id="f_Family_History">
+              {% for lbl in adhd_encode.get('Family_History', ['No','Yes','Unknown']) %}<option value="{{ loop.index0 }}">{{ lbl }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field"><label>Sleep hours per night</label><input type="number" id="f_Sleep_Hours" step="0.5" min="0" max="24" value="8"></div>
+          <div class="field"><label>Daily activity hours</label><input type="number" id="f_Daily_Activity_Hours" step="0.5" min="0" max="24" value="6"></div>
+          <div class="field"><label>Daily phone usage (hrs)</label><input type="number" id="f_Daily_Phone_Usage_Hours" step="0.1" min="0" max="24" value="2"></div>
+          <div class="field"><label>Daily walking/running (hrs)</label><input type="number" id="f_Daily_Walking_Running_Hours" step="0.1" min="0" max="24" value="1"></div>
+          <div class="field"><label>Focus score on video (0–10)</label><input type="number" id="f_Focus_Score_Video" min="0" max="10" value="5"></div>
+          <div class="field"><label>Coffee/tea cups per day</label><input type="number" id="f_Daily_Coffee_Tea_Consumption" min="0" max="10" value="0"></div>
+          <div class="field"><label>Difficulty organising tasks (0/1)</label><input type="number" id="f_Difficulty_Organizing_Tasks" min="0" max="1" value="0"></div>
+          <div class="field"><label>Learning difficulties (0/1)</label><input type="number" id="f_Learning_Difficulties" min="0" max="1" value="0"></div>
+          <div class="field"><label>Anxiety/depression level (0–3)</label><input type="number" id="f_Anxiety_Depression_Levels" min="0" max="3" value="0"></div>
+          {% endif %}
+
+          {% if condition in ['anxiety','all'] %}
+          <div class="field"><label>Age (Anxiety)</label><input type="number" id="f_anxiety_age" value="{{ client.age }}" min="1" max="120"></div>
+          <div class="field"><label>Gender</label>
+            <select id="f_Gender">
+              {% for lbl in anxiety_encode.get('Gender', ['Male','Female','Non-Binary','Other']) %}<option value="{{ loop.index0 }}" {% if lbl==client.gender %}selected{% endif %}>{{ lbl }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field"><label>Education level</label>
+            <select id="f_Education_Level">
+              {% for lbl in anxiety_encode.get('Education_Level', ["Bachelor's","Master's","High School","Other","PhD"]) %}<option value="{{ loop.index0 }}">{{ lbl }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field"><label>Employment status</label>
+            <select id="f_Employment_Status">
+              {% for lbl in anxiety_encode.get('Employment_Status', ['Unemployed','Retired','Employed','Student']) %}<option value="{{ loop.index0 }}" {% if lbl=='Student' %}selected{% endif %}>{{ lbl }}</option>{% endfor %}
+            </select>
+          </div>
+          {% endif %}
+        </div>
+
+        <div class="q-nav" style="margin-top:auto">
+          <span class="q-nav-center" style="color:var(--text-muted);font-size:.82rem">Fill in the patient demographics above</span>
+          <button class="btn-q-nav" onclick="nextStep()">
+            Next <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- QUESTIONS STEPS (rendered by JS) -->
+      <div class="step-content" id="step-questions" style="position:relative">
+        <div class="q-meta">
+          <span class="q-number" id="qNumber">Q 1</span>
+          <span class="q-category" id="qCategory">Category</span>
+        </div>
+        <div class="q-text" id="qText">Loading question…</div>
+
+        <!-- Binary answer buttons -->
+        <div id="binaryButtons" class="answer-buttons" style="display:none">
+          <button class="answer-btn" onclick="setBinary(0,this)">
+            <div style="font-size:1rem;font-weight:700;margin-bottom:2px">No</div>
+            <div style="font-size:.75rem;opacity:.7">Disagree / Does not apply</div>
+          </button>
+          <button class="answer-btn" onclick="setBinary(1,this)">
+            <div style="font-size:1rem;font-weight:700;margin-bottom:2px">Yes</div>
+            <div style="font-size:.75rem;opacity:.7">Agree / Applies</div>
+          </button>
+        </div>
+
+        <!-- Scale buttons (0-3) -->
+        <div id="scaleButtons" class="scale-buttons" style="display:none">
+          <button class="scale-btn" onclick="setScale(0,this)">
+            <span class="scale-btn-num">0</span><span class="scale-btn-lbl">Never</span>
+          </button>
+          <button class="scale-btn" onclick="setScale(1,this)">
+            <span class="scale-btn-num">1</span><span class="scale-btn-lbl">Rarely</span>
+          </button>
+          <button class="scale-btn" onclick="setScale(2,this)">
+            <span class="scale-btn-num">2</span><span class="scale-btn-lbl">Sometimes</span>
+          </button>
+          <button class="scale-btn" onclick="setScale(3,this)">
+            <span class="scale-btn-num">3</span><span class="scale-btn-lbl">Often</span>
+          </button>
+        </div>
+
+        <!-- Anxiety indicator fields -->
+        <div id="anxietyField" class="input-field-card" style="display:none">
+          <label id="anxietyFieldLabel">Value</label>
+          <input type="number" id="anxietyFieldInput" min="0" max="20" value="5"
+            oninput="setAnxietyValue(this.value)">
+          <div id="anxietyFieldHint" class="field-hint"></div>
+        </div>
+
+        <div class="q-nav" style="margin-top:auto">
+          <button class="btn-q-nav" id="btnPrev" onclick="prevQuestion()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+            Previous
+          </button>
+          <div class="q-nav-center" id="qNavCenter"></div>
+          <button class="btn-q-nav" id="btnNext" onclick="nextQuestion()">
+            Next <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+          <button class="btn-q-nav btn-q-submit" id="btnSubmit" style="display:none" onclick="submitAssessment()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/></svg>
+            Generate Report
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- RIGHT SIDEBAR -->
+  <div class="ws-panel">
+    <div>
+      <div class="ws-section-title">Live Analysis</div>
+      <div style="font-size:.75rem;color:var(--text-muted);line-height:1.4">Score updates as you answer. Final result shown after completion.</div>
+    </div>
+
+    <div class="divider" style="margin:0"></div>
+
+    <div>
+      <div class="ws-section-title">Current Score</div>
+      <div style="font-size:2rem;font-weight:800;color:var(--primary)" id="liveScore">0</div>
+      <div style="font-size:.72rem;color:var(--text-muted)" id="liveScoreLabel">out of 0</div>
+    </div>
+
+    <div>
+      <div class="risk-preview">
+        <div class="risk-preview-label">Preliminary Risk</div>
+        <div class="risk-preview-bar">
+          <div class="risk-preview-fill" id="riskFill" style="width:0%;background:var(--success)"></div>
+        </div>
+        <div class="risk-preview-text" id="riskText" style="color:var(--success)">Low</div>
+      </div>
+    </div>
+
+    <div class="divider" style="margin:0"></div>
+
+    <div>
+      <div class="ws-section-title">Session</div>
+      <div class="ws-stat"><span class="ws-stat-label">Started</span><span class="ws-stat-value" id="timeStarted">—</span></div>
+      <div class="ws-stat"><span class="ws-stat-label">Elapsed</span><span class="ws-stat-value" id="timeElapsed">0:00</span></div>
+      <div class="ws-stat"><span class="ws-stat-label">Condition</span>
+        <span class="ws-stat-value" style="color:var(--primary)">{{ condition|upper if condition!='all' else 'ALL' }}</span>
+      </div>
+    </div>
+
+    <div class="divider" style="margin:0"></div>
+
+    <div>
+      <div class="ws-section-title">Tip</div>
+      <p style="font-size:.75rem;color:var(--text-muted);line-height:1.5">Answer based on behaviour over the past 6 months. Involve parents or caregivers when assessing children.</p>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ─── Data from Flask ────────────────────────────────────────────────────────
+const CLIENT_ID  = {{ client.id }};
+const CONDITION  = '{{ condition }}';
+const AQ_QUESTIONS = {{ aq_questions | tojson }};
+const ADHD_QUESTIONS = {{ adhd_questions | tojson }};
+const ADHD_CATEGORIES = {{ adhd_categories | tojson }};
+
+// ─── Build questions array ──────────────────────────────────────────────────
+// type: 'binary' | 'scale' | 'anxiety'
+// key: form field name
+// text, category
+
+function buildQuestions() {
+  const qs = [];
+  if (CONDITION === 'autism' || CONDITION === 'all') {
+    AQ_QUESTIONS.forEach((q, i) => {
+      qs.push({ type: 'binary', key: 'A' + (i+1) + '_Score', text: q, category: 'AQ-10 (Autism)', label: 'Q'+(i+1)+' of 10' });
+    });
+  }
+  if (CONDITION === 'adhd' || CONDITION === 'all') {
+    ADHD_QUESTIONS.forEach((q, i) => {
+      const qKey = i < 9 ? 'Q1_' + (i+1) : 'Q2_' + (i-8);
+      const cat = ADHD_CATEGORIES[i] || 'ADHD';
+      qs.push({ type: 'scale', key: qKey, text: q, category: cat + ' (ADHD)', label: (i+1)+' of 18' });
+    });
+  }
+  if (CONDITION === 'anxiety' || CONDITION === 'all') {
+    const anxFields = [
+      { key:'anxiety_sleep',              text:'How many hours do you typically sleep per night?',           label:'Sleep (0–24 hrs)', min:0, max:24, cat:'Sleep & Lifestyle', hint:'Enter average hours per night' },
+      { key:'Physical_Activity_Hrs',      text:'How many hours of physical activity do you get per day?',    label:'Activity (0–24 hrs)', min:0, max:24, cat:'Physical Activity', hint:'Include walking, sports, exercise' },
+      { key:'Social_Support_Score',       text:'How would you rate your social support network?',            label:'Social Support (0–10)', min:0, max:10, cat:'Social Wellbeing', hint:'0 = no support, 10 = strong support' },
+      { key:'Depression_Score',           text:'Rate your current level of depressive symptoms.',            label:'Depression Score (0–20)', min:0, max:20, cat:'Mental Health', hint:'0 = none, 20 = severe' },
+      { key:'Stress_Level',               text:'Rate your overall stress level in the past month.',          label:'Stress (0–10)', min:0, max:10, cat:'Mental Health', hint:'0 = no stress, 10 = extreme stress' },
+      { key:'Family_History_Mental_Illness',text:'Is there a family history of mental illness?',            label:'0 = No, 1 = Yes', min:0, max:1, cat:'Family History', hint:'Enter 0 for No, 1 for Yes' },
+      { key:'Chronic_Illnesses',          text:'Does the patient have any chronic illnesses?',               label:'0 = No, 1 = Yes', min:0, max:1, cat:'Medical History', hint:'Enter 0 for No, 1 for Yes' },
+      { key:'Therapy',                    text:'Is the patient currently receiving therapy?',                label:'0 = No, 1 = Yes', min:0, max:1, cat:'Treatment', hint:'Enter 0 for No, 1 for Yes' },
+      { key:'Meditation',                 text:'Does the patient practise meditation or mindfulness?',       label:'0 = No, 1 = Yes', min:0, max:1, cat:'Coping Strategies', hint:'Enter 0 for No, 1 for Yes' },
+      { key:'Financial_Stress',           text:'Rate the level of economic and financial stress.',           label:'Economic Stress (0–10)', min:0, max:10, cat:'Psychosocial', hint:'0 = none, 10 = severe' },
+      { key:'Work_Stress',                text:'Rate the level of stress from work or school.',              label:'Work/School Stress (0–10)', min:0, max:10, cat:'Psychosocial', hint:'0 = none, 10 = extreme' },
+      { key:'Self_Esteem_Score',          text:'Rate the patient\'s self-esteem and self-confidence.',      label:'Self-Esteem (0–10)', min:0, max:10, cat:'Wellbeing', hint:'0 = very low, 10 = very high' },
+      { key:'Life_Satisfaction_Score',    text:'Rate overall life satisfaction.',                            label:'Life Satisfaction (0–10)', min:0, max:10, cat:'Wellbeing', hint:'0 = very dissatisfied, 10 = very satisfied' },
+      { key:'Loneliness_Score',           text:'Rate the patient\'s feelings of loneliness.',               label:'Loneliness (0–10)', min:0, max:10, cat:'Social Wellbeing', hint:'0 = not lonely, 10 = very lonely' },
+    ];
+    anxFields.forEach((f, i) => {
+      qs.push({ type: 'anxiety', key: f.key, text: f.text, category: f.cat + ' (Anxiety)', label: (i+1)+' of '+anxFields.length, fieldLabel: f.label, min: f.min, max: f.max, hint: f.hint, defaultVal: Math.round((f.min + f.max)/2) });
+    });
+  }
+  if (CONDITION === 'id' || CONDITION === 'all') {
+    AQ_QUESTIONS.forEach((q, i) => {
+      qs.push({ type: 'binary', key: 'id_A' + (i+1) + '_Score', text: q, category: 'AQ-Style (ID)', label: 'Q'+(i+1)+' of 10' });
+    });
+  }
+  return qs;
+}
+
+const QUESTIONS = buildQuestions();
+const answers  = {};     // key → value
+let currentQ   = 0;      // index into QUESTIONS
+let inDemog    = true;   // true = demographics step
+let liveScore  = 0;
+const startTime = Date.now();
+
+// Pre-fill defaults for anxiety fields
+QUESTIONS.forEach(q => { if (q.type === 'anxiety') answers[q.key] = q.defaultVal ?? 5; });
+// Pre-fill binary & scale defaults
+QUESTIONS.forEach(q => { if (q.type === 'binary') answers[q.key] = 1; if (q.type === 'scale') answers[q.key] = 0; });
+
+// ─── Steps dots ─────────────────────────────────────────────────────────────
+function renderDots() {
+  const bar  = document.getElementById('stepsDots');
+  const total = QUESTIONS.length + 1; // +1 for demographics
+  bar.innerHTML = '';
+  for (let i = 0; i < total; i++) {
+    const d = document.createElement('div');
+    d.className = 'step-dot';
+    if (!inDemog && i > 0) {
+      const qi = i - 1;
+      if (qi < currentQ) d.classList.add('answered');
+      if (qi === currentQ) d.classList.add('current');
+    }
+    if (inDemog && i === 0) d.classList.add('current');
+    if (!inDemog && i === 0) d.classList.add('answered');
+    bar.appendChild(d);
+  }
+  const answered = inDemog ? 0 : currentQ;
+  const pct = Math.round(answered / (total - 1) * 100);
+  document.getElementById('stepsProgressBar').style.width = pct + '%';
+  document.getElementById('stepsCount').textContent = inDemog ? 'Demographics' : `Q ${currentQ+1} of ${QUESTIONS.length}`;
+  document.getElementById('stepsText').textContent   = inDemog ? 'Step 1: Patient Demographics' : QUESTIONS[currentQ]?.category || '';
+}
+
+// ─── Stats update ────────────────────────────────────────────────────────────
+function updateStats() {
+  const answered = Object.keys(answers).length;
+  const total    = QUESTIONS.length;
+  const pct      = Math.min(100, inDemog ? 0 : Math.round((currentQ) / total * 100));
+
+  // Circle progress (circumference = 201)
+  document.getElementById('progressCircle').style.strokeDashoffset = 201 - (201 * pct / 100);
+  document.getElementById('progressPct').textContent  = pct + '%';
+  document.getElementById('progressLabel').textContent = inDemog ? 'Demographics' : `Q ${currentQ+1}/${total}`;
+  document.getElementById('statAnswered').textContent  = inDemog ? 0 : currentQ;
+  document.getElementById('statRemaining').textContent = inDemog ? total : (total - currentQ);
+  document.getElementById('statSection').textContent   = inDemog ? 'Info' : (QUESTIONS[currentQ]?.category?.split(' ')[0] || '—');
+
+  // Live score (sum of binary + scale answers, capped at reasonable range)
+  let score = 0, maxScore = 0;
+  QUESTIONS.forEach(q => {
+    if (q.type === 'binary' || q.type === 'scale') {
+      const v = answers[q.key] ?? 0;
+      const m = q.type === 'binary' ? 1 : 3;
+      score += v; maxScore += m;
+    }
+  });
+  document.getElementById('liveScore').textContent     = score;
+  document.getElementById('liveScoreLabel').textContent = 'out of ' + maxScore;
+
+  // Risk preview
+  const riskPct = maxScore > 0 ? Math.round(score / maxScore * 100) : 0;
+  const fill     = document.getElementById('riskFill');
+  const riskText = document.getElementById('riskText');
+  fill.style.width = riskPct + '%';
+  if (riskPct < 35)      { fill.style.background = 'var(--success)'; riskText.style.color = 'var(--success)'; riskText.textContent = 'Low'; }
+  else if (riskPct < 65) { fill.style.background = 'var(--warning)'; riskText.style.color = 'var(--warning)'; riskText.textContent = 'Moderate'; }
+  else                   { fill.style.background = 'var(--danger)';  riskText.style.color = 'var(--danger)';  riskText.textContent = 'Elevated'; }
+
+  renderDots();
+  updateTimer();
+}
+
+function updateTimer() {
+  const elapsed = Math.round((Date.now() - startTime) / 1000);
+  const m = Math.floor(elapsed / 60), s = elapsed % 60;
+  document.getElementById('timeElapsed').textContent = m + ':' + String(s).padStart(2,'0');
+  document.getElementById('timeStarted').textContent = new Date(startTime).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+}
+setInterval(updateStats, 2000);
+
+// ─── Navigation ──────────────────────────────────────────────────────────────
+function nextStep() {
+  inDemog = false;
+  document.getElementById('step-demographics').classList.remove('active');
+  document.getElementById('step-questions').classList.add('active');
+  currentQ = 0;
+  renderQuestion();
+  updateStats();
+}
+
+function nextQuestion() {
+  saveCurrentAnswer();
+  if (currentQ < QUESTIONS.length - 1) {
+    currentQ++;
+    renderQuestion();
+  }
+  updateStats();
+}
+
+function prevQuestion() {
+  if (currentQ === 0) {
+    // Back to demographics
+    inDemog = true;
+    document.getElementById('step-questions').classList.remove('active');
+    document.getElementById('step-demographics').classList.add('active');
+    updateStats();
+    return;
+  }
+  saveCurrentAnswer();
+  currentQ--;
+  renderQuestion();
+  updateStats();
+}
+
+function saveCurrentAnswer() {
+  const q = QUESTIONS[currentQ];
+  if (!q) return;
+  if (q.type === 'binary') {
+    const selected = document.querySelector('#binaryButtons .answer-btn.selected');
+    if (selected) answers[q.key] = selected.textContent.trim().startsWith('Yes') ? 1 : 0;
+  } else if (q.type === 'scale') {
+    const selected = document.querySelector('#scaleButtons .scale-btn.selected');
+    if (selected) answers[q.key] = parseInt(selected.querySelector('.scale-btn-num').textContent);
+  } else if (q.type === 'anxiety') {
+    const inp = document.getElementById('anxietyFieldInput');
+    if (inp) answers[q.key] = parseFloat(inp.value) || 0;
+  }
+}
+
+function renderQuestion() {
+  const q = QUESTIONS[currentQ];
+  if (!q) return;
+  document.getElementById('qNumber').textContent   = 'Q ' + (currentQ + 1);
+  document.getElementById('qCategory').textContent = q.category;
+  document.getElementById('qText').textContent     = q.text;
+  document.getElementById('qNavCenter').textContent = (currentQ+1) + ' / ' + QUESTIONS.length;
+
+  const isBinary  = q.type === 'binary';
+  const isScale   = q.type === 'scale';
+  const isAnxiety = q.type === 'anxiety';
+
+  document.getElementById('binaryButtons').style.display  = isBinary  ? '' : 'none';
+  document.getElementById('scaleButtons').style.display   = isScale   ? '' : 'none';
+  document.getElementById('anxietyField').style.display   = isAnxiety ? '' : 'none';
+
+  // Restore previous answer
+  const prev = answers[q.key];
+  if (isBinary) {
+    document.querySelectorAll('#binaryButtons .answer-btn').forEach((b, i) => {
+      b.classList.toggle('selected', i === prev);
+    });
+  } else if (isScale) {
+    document.querySelectorAll('#scaleButtons .scale-btn').forEach((b, i) => {
+      b.classList.toggle('selected', i === prev);
+    });
+  } else if (isAnxiety) {
+    document.getElementById('anxietyFieldLabel').textContent = q.fieldLabel || q.text;
+    document.getElementById('anxietyFieldHint').textContent  = q.hint || '';
+    const inp = document.getElementById('anxietyFieldInput');
+    inp.min   = q.min ?? 0;
+    inp.max   = q.max ?? 10;
+    inp.value = prev ?? (q.defaultVal ?? 5);
+    inp.step  = q.max > 1 ? (q.max > 10 ? 1 : 0.5) : 1;
+  }
+
+  // Show submit on last question
+  const isLast = currentQ === QUESTIONS.length - 1;
+  document.getElementById('btnNext').style.display   = isLast ? 'none' : '';
+  document.getElementById('btnSubmit').style.display = isLast ? '' : 'none';
+  document.getElementById('btnPrev').disabled = false;
+}
+
+function setBinary(val, btn) {
+  document.querySelectorAll('#binaryButtons .answer-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  answers[QUESTIONS[currentQ].key] = val;
+  updateStats();
+}
+
+function setScale(val, btn) {
+  document.querySelectorAll('#scaleButtons .scale-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  answers[QUESTIONS[currentQ].key] = val;
+  updateStats();
+}
+
+function setAnxietyValue(val) {
+  answers[QUESTIONS[currentQ].key] = parseFloat(val) || 0;
+  updateStats();
+}
+
+// ─── Build payload from form + answers ──────────────────────────────────────
+function buildPayload() {
+  const v = id => { const el = document.getElementById(id); return el ? (el.type==='number'?parseFloat(el.value):el.value) : undefined; };
+  const payload = { condition: CONDITION, ...answers };
+
+  if (CONDITION === 'autism' || CONDITION === 'all') {
+    Object.assign(payload, {
+      age: v('f_age'), gender: v('f_gender'), jundice: v('f_jundice'),
+      austim: v('f_austim'), used_app_before: v('f_used_app_before'),
+      relation: v('f_relation'), ethnicity: v('f_ethnicity'), contry_of_res: v('f_contry_of_res'),
+    });
+  }
+  if (CONDITION === 'adhd' || CONDITION === 'all') {
+    Object.assign(payload, {
+      adhd_age: v('f_adhd_age'), adhd_gender: v('f_adhd_gender'),
+      Educational_Level: v('f_Educational_Level'), Family_History: v('f_Family_History'),
+      Sleep_Hours: v('f_Sleep_Hours'), Daily_Activity_Hours: v('f_Daily_Activity_Hours'),
+      Daily_Phone_Usage_Hours: v('f_Daily_Phone_Usage_Hours'), Daily_Walking_Running_Hours: v('f_Daily_Walking_Running_Hours'),
+      Focus_Score_Video: v('f_Focus_Score_Video'), Daily_Coffee_Tea_Consumption: v('f_Daily_Coffee_Tea_Consumption'),
+      Difficulty_Organizing_Tasks: v('f_Difficulty_Organizing_Tasks'), Learning_Difficulties: v('f_Learning_Difficulties'),
+      Anxiety_Depression_Levels: v('f_Anxiety_Depression_Levels'),
+    });
+  }
+  if (CONDITION === 'anxiety' || CONDITION === 'all') {
+    Object.assign(payload, {
+      anxiety_age: v('f_anxiety_age'), Gender: v('f_Gender'),
+      Education_Level: v('f_Education_Level'), Employment_Status: v('f_Employment_Status'),
+    });
+  }
+  if (CONDITION === 'id' || CONDITION === 'all') {
+    Object.assign(payload, {
+      id_age: v('f_age') || {{ client.age }}, id_gender: v('f_gender') ?? 0,
+      id_jaundice: v('f_jundice') ?? 0, id_austim: v('f_austim') ?? 0,
+      id_used_app_before: v('f_used_app_before') ?? 0, id_relation: v('f_relation') ?? 0,
+      id_ethnicity: v('f_ethnicity') ?? 0, id_contry_of_res: v('f_contry_of_res') ?? 0,
+    });
+  }
+  return payload;
+}
+
+async function submitAssessment() {
+  saveCurrentAnswer();
+  document.getElementById('loadingOverlay').style.display = 'flex';
+  try {
+    const resp = await fetch('/api/assess/' + CLIENT_ID, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(buildPayload()),
+    });
+    const data = await resp.json();
+    if (!resp.ok) {
+      alert('Error: ' + (data.error || 'Assessment failed'));
+      return;
+    }
+    window.location = data.redirect || '/reports/' + data.primary_id;
+  } catch(e) {
+    alert('Network error. Is the Flask server running?\n' + e);
+  } finally {
+    document.getElementById('loadingOverlay').style.display = 'none';
+  }
+}
+
+// ─── Init ────────────────────────────────────────────────────────────────────
+renderDots();
+updateStats();
+</script>
+{% endblock %}

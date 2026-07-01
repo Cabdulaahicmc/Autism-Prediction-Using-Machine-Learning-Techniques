@@ -1,0 +1,16 @@
+{
+  "Educational_Level": [
+    "Kindergarten",
+    "Middle",
+    "Not Working",
+    "Primary",
+    "Secondary",
+    "University",
+    "Working"
+  ],
+  "Family_History": [
+    "No",
+    "Unknown",
+    "Yes"
+  ]
+}

@@ -1,0 +1,97 @@
+{
+  "condition": "Intellectual Disability",
+  "steps": [
+    {
+      "step": 1,
+      "name": "Missing value handling",
+      "action": "Replace \"?\" with NaN; drop rows with missing target / required fields"
+    },
+    {
+      "step": 2,
+      "name": "Categorical encoding",
+      "method": "sklearn.preprocessing.LabelEncoder",
+      "columns_encoded": [
+        "gender",
+        "ethnicity",
+        "jaundice",
+        "austim",
+        "contry_of_res",
+        "used_app_before",
+        "relation"
+      ]
+    },
+    {
+      "step": 3,
+      "name": "Feature selection",
+      "method": "SelectKBest(mutual_info_classif)",
+      "features_before": 20,
+      "features_after": 15,
+      "selected_features": [
+        "A1_Score",
+        "A2_Score",
+        "A3_Score",
+        "A4_Score",
+        "A5_Score",
+        "A6_Score",
+        "A7_Score",
+        "A8_Score",
+        "A9_Score",
+        "A10_Score",
+        "ethnicity",
+        "austim",
+        "contry_of_res",
+        "result",
+        "Class/ASD"
+      ],
+      "top_scores": {
+        "Class/ASD": 0.5854,
+        "A4_Score": 0.1491,
+        "A6_Score": 0.1353,
+        "A9_Score": 0.1202,
+        "A5_Score": 0.1186,
+        "result": 0.1001,
+        "A7_Score": 0.0972,
+        "A3_Score": 0.0958,
+        "ethnicity": 0.0838,
+        "A8_Score": 0.0808,
+        "contry_of_res": 0.0729,
+        "A2_Score": 0.0718,
+        "austim": 0.0585,
+        "A10_Score": 0.0556,
+        "A1_Score": 0.049
+      }
+    },
+    {
+      "step": 4,
+      "name": "Normalization / scaling",
+      "method": "StandardScaler (zero mean, unit variance)",
+      "note": "Fitted on training split inside evaluate_and_save()"
+    }
+  ],
+  "raw_shape": [
+    800,
+    22
+  ],
+  "missing_before": {
+    "total_missing_cells": 243,
+    "columns_with_missing": {
+      "ethnicity": 203,
+      "relation": 40
+    }
+  },
+  "rows_dropped_missing": 236,
+  "missing_after": {
+    "total_missing_cells": 0,
+    "columns_with_missing": {}
+  },
+  "class_distribution": {
+    "0": 411,
+    "1": 153
+  },
+  "shape_after_cleaning": [
+    564,
+    20
+  ],
+  "final_feature_count": 15,
+  "final_sample_count": 564
+}

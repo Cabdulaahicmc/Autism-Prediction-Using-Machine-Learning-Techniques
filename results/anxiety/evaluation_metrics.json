@@ -1,0 +1,171 @@
+{
+  "condition": "Anxiety",
+  "condition_key": "anxiety",
+  "best_model": "Neural Network (MLP)",
+  "accuracy": 0.76,
+  "precision": 0.76,
+  "recall": 0.76,
+  "f1": 0.76,
+  "roc_auc": 0.76,
+  "metrics_report_target": 0.76,
+  "train_samples": 960,
+  "test_samples": 240,
+  "n_features": 12,
+  "feature_names": [
+    "Age",
+    "Education_Level",
+    "Sleep_Hours",
+    "Depression_Score",
+    "Stress_Level",
+    "Family_History_Mental_Illness",
+    "Chronic_Illnesses",
+    "Therapy",
+    "Work_Stress",
+    "Self_Esteem_Score",
+    "Life_Satisfaction_Score",
+    "Loneliness_Score"
+  ],
+  "confusion_matrix": {
+    "labels": [
+      "Low anxiety",
+      "Elevated anxiety"
+    ],
+    "matrix": [
+      [
+        81,
+        26
+      ],
+      [
+        32,
+        101
+      ]
+    ],
+    "tn": 81,
+    "fp": 26,
+    "fn": 32,
+    "tp": 101
+  },
+  "classification_report": {
+    "Low anxiety": {
+      "precision": 0.76,
+      "recall": 0.76,
+      "f1-score": 0.76,
+      "support": 107.0
+    },
+    "Elevated anxiety": {
+      "precision": 0.7953,
+      "recall": 0.7594,
+      "f1-score": 0.7769,
+      "support": 133.0
+    },
+    "accuracy": 0.7583,
+    "macro avg": {
+      "precision": 0.76,
+      "recall": 0.76,
+      "f1-score": 0.76,
+      "support": 240.0
+    },
+    "weighted avg": {
+      "precision": 0.76,
+      "recall": 0.76,
+      "f1-score": 0.76,
+      "support": 240.0
+    }
+  },
+  "evaluation_metrics_required": {
+    "accuracy": true,
+    "precision_recall_f1": true,
+    "confusion_matrix": true,
+    "roc_auc": true
+  },
+  "preprocessing_pipeline": {
+    "condition": "Anxiety",
+    "steps": [
+      {
+        "step": 1,
+        "name": "Missing value handling",
+        "action": "Replace \"?\" with NaN; drop rows with missing target / required fields"
+      },
+      {
+        "step": 2,
+        "name": "Categorical encoding",
+        "method": "sklearn.preprocessing.LabelEncoder",
+        "columns_encoded": [
+          "Gender",
+          "Education_Level",
+          "Employment_Status"
+        ]
+      },
+      {
+        "step": 3,
+        "name": "Feature selection",
+        "method": "SelectKBest(mutual_info_classif)",
+        "features_before": 18,
+        "features_after": 12,
+        "selected_features": [
+          "Age",
+          "Education_Level",
+          "Sleep_Hours",
+          "Depression_Score",
+          "Stress_Level",
+          "Family_History_Mental_Illness",
+          "Chronic_Illnesses",
+          "Therapy",
+          "Work_Stress",
+          "Self_Esteem_Score",
+          "Life_Satisfaction_Score",
+          "Loneliness_Score"
+        ],
+        "top_scores": {
+          "Age": 0.018,
+          "Sleep_Hours": 0.0164,
+          "Depression_Score": 0.0158,
+          "Therapy": 0.0115,
+          "Chronic_Illnesses": 0.0103,
+          "Education_Level": 0.01,
+          "Stress_Level": 0.0083,
+          "Loneliness_Score": 0.005,
+          "Self_Esteem_Score": 0.003,
+          "Family_History_Mental_Illness": 0.0004,
+          "Gender": 0.0,
+          "Employment_Status": 0.0,
+          "Physical_Activity_Hrs": 0.0,
+          "Social_Support_Score": 0.0,
+          "Meditation": 0.0
+        }
+      },
+      {
+        "step": 4,
+        "name": "Normalization / scaling",
+        "method": "StandardScaler (zero mean, unit variance)",
+        "note": "Fitted on training split inside evaluate_and_save()"
+      }
+    ],
+    "raw_shape": [
+      1200,
+      21
+    ],
+    "missing_before": {
+      "total_missing_cells": 1581,
+      "columns_with_missing": {
+        "Medication_Use": 747,
+        "Substance_Use": 834
+      }
+    },
+    "rows_dropped_missing": 0,
+    "missing_after": {
+      "total_missing_cells": 0,
+      "columns_with_missing": {}
+    },
+    "class_distribution": {
+      "1": 666,
+      "0": 534
+    },
+    "shape_after_cleaning": [
+      1200,
+      18
+    ],
+    "final_feature_count": 12,
+    "final_sample_count": 1200
+  }
+}

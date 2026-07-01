@@ -1,0 +1,273 @@
+{% extends 'base.html' %}
+{% block title %}{{ client.full_name }} — Nafis Counselling & Therapy Center{% endblock %}
+{% block breadcrumb %}Members / {{ client.full_name }}{% endblock %}
+
+{% block content %}
+<!-- Client Header -->
+<div class="client-header" style="margin-bottom:20px">
+  <div class="client-avatar-big">{{ client.full_name[0] }}</div>
+  <div style="flex:1;min-width:0">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px">
+      <h2 style="font-size:1.35rem;font-weight:800;color:var(--text)">{{ client.full_name }}</h2>
+      <span style="font-family:monospace;font-size:.8rem;background:var(--primary-soft);padding:3px 10px;border-radius:6px;color:var(--primary);font-weight:600">{{ client.patient_id }}</span>
+    </div>
+    <div class="client-header-meta">
+      <div class="client-meta-chip">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        {{ client.gender or '—' }}, {{ client.age }} years
+      </div>
+      {% if client.city or client.country %}
+      <div class="client-meta-chip">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="10" r="3"/><path d="M12 2a8 8 0 0 0-8 8c0 6 8 14 8 14s8-8 8-14a8 8 0 0 0-8-8z"/></svg>
+        {{ client.city }}{% if client.city and client.country %}, {% endif %}{{ client.country }}
+      </div>
+      {% endif %}
+      {% if client.doctor_name %}
+      <div class="client-meta-chip">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        {{ client.doctor_name }}
+      </div>
+      {% endif %}
+      {% if client.case_number %}
+      <div class="client-meta-chip">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        {{ client.case_number }}
+      </div>
+      {% endif %}
+      <div class="client-meta-chip">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        Registered {{ client.created_at[:10] }}
+      </div>
+    </div>
+  </div>
+  <div class="page-actions">
+    <a href="/assessment/new/{{ client.id }}" class="btn btn-primary">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+      New Assessment
+    </a>
+    <a href="/members/clients" class="btn btn-ghost">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+      Back
+    </a>
+  </div>
+</div>
+
+<!-- Content grid -->
+<div style="display:grid;grid-template-columns:1fr 300px;gap:20px;align-items:flex-start">
+
+  <!-- Left: tabs -->
+  <div>
+    <div class="tab-bar">
+      <button class="tab-btn active" onclick="showDetailTab('assessments', this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px"><path d="M12 2L2 7l10 5 10-5-10-5z"/></svg>
+        Assessments ({{ assessments|length }})
+      </button>
+      <button class="tab-btn" onclick="showDetailTab('sessions', this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px"><path d="M9 11l3 3L22 4"/></svg>
+        Sessions ({{ sessions|length }})
+      </button>
+      <button class="tab-btn" onclick="showDetailTab('appointments', this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        Appointments ({{ appointments|length }})
+      </button>
+    </div>
+
+    <!-- Assessments panel -->
+    <div id="tab-assessments" class="tab-panel active">
+      {% if assessments %}
+      <div class="history-timeline">
+        {% for a in assessments %}
+        <div class="history-item" style="cursor:pointer" onclick="window.location='/reports/{{ a.id }}'">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:4px">
+            <div class="history-dot {{ a.risk_level|lower }}"></div>
+            {% if not loop.last %}<div style="width:1px;flex:1;background:var(--border);margin:4px 0"></div>{% endif %}
+          </div>
+          <div style="flex:1;min-width:0">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+              <div>
+                <div class="history-date">{{ a.created_at[:16] }}</div>
+                <div class="history-title">
+                  <span class="badge cond-{{ a.condition_type }}" style="margin-right:6px">{{ a.condition_type|upper }}</span>
+                  {{ a.result_label }}
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:10px;flex-shrink:0">
+                <span class="risk-{{ a.risk_level|lower }}">{{ a.risk_level }} Risk</span>
+                <div style="text-align:right">
+                  <div style="font-size:1.1rem;font-weight:800;color:var(--primary)">{{ a.confidence|round(1) }}%</div>
+                  <div style="font-size:.7rem;color:var(--text-muted)">confidence</div>
+                </div>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px;color:var(--text-muted)"><polyline points="9 18 15 12 9 6"/></svg>
+              </div>
+            </div>
+            <div class="history-detail" style="margin-top:4px">Doctor: {{ a.doctor_name or '—' }}</div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="card">
+        <div class="empty-state">
+          <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2L2 7l10 5 10-5-10-5z"/></svg>
+          <div class="empty-title">No assessments yet</div>
+          <div class="empty-desc">Run the first screening for this patient.</div>
+          <a href="/assessment/new/{{ client.id }}" class="btn btn-primary" style="margin-top:16px">Start Assessment</a>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Sessions panel -->
+    <div id="tab-sessions" class="tab-panel">
+      {% if sessions %}
+      <div class="card" style="padding:0">
+        <div class="table-wrap" style="border:none">
+          <table>
+            <thead>
+              <tr><th>Date</th><th>Time</th><th>Type</th><th>Duration</th><th>Doctor</th><th>Status</th><th>Notes</th></tr>
+            </thead>
+            <tbody>
+              {% for s in sessions %}
+              <tr>
+                <td style="font-weight:600">{{ s.session_date }}</td>
+                <td>{{ s.session_time }}</td>
+                <td><span class="badge badge-blue">{{ s.session_type }}</span></td>
+                <td style="color:var(--text-muted)">{{ s.duration_minutes }} min</td>
+                <td style="color:var(--text-muted)">{{ s.doctor_name or '—' }}</td>
+                <td>
+                  <span class="badge {% if s.status=='completed' %}badge-green{% elif s.status=='cancelled' %}badge-red{% else %}badge-yellow{% endif %}">
+                    {{ s.status|title }}
+                  </span>
+                </td>
+                <td style="color:var(--text-muted);font-size:.8rem;max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ s.notes or '—' }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {% else %}
+      <div class="card"><div class="empty-state">
+        <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 11l3 3L22 4"/></svg>
+        <div class="empty-title">No sessions recorded</div>
+        <div class="empty-desc">Sessions for this patient will appear here.</div>
+        <a href="/sessions" class="btn btn-outline" style="margin-top:16px">Go to Sessions</a>
+      </div></div>
+      {% endif %}
+    </div>
+
+    <!-- Appointments panel -->
+    <div id="tab-appointments" class="tab-panel">
+      {% if appointments %}
+      <div class="card" style="padding:0">
+        <div class="table-wrap" style="border:none">
+          <table>
+            <thead>
+              <tr><th>Date</th><th>Time</th><th>Purpose</th><th>Doctor</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+              {% for ap in appointments %}
+              <tr>
+                <td style="font-weight:600">{{ ap.appointment_date }}</td>
+                <td>{{ ap.appointment_time }}</td>
+                <td>{{ ap.purpose or '—' }}</td>
+                <td style="color:var(--text-muted)">{{ ap.doctor_name or '—' }}</td>
+                <td>
+                  <span class="badge {% if ap.status=='confirmed' %}badge-green{% elif ap.status=='cancelled' %}badge-red{% elif ap.status=='scheduled' %}badge-blue{% else %}badge-gray{% endif %}">
+                    {{ ap.status|title }}
+                  </span>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {% else %}
+      <div class="card"><div class="empty-state">
+        <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="18" rx="2"/></svg>
+        <div class="empty-title">No appointments scheduled</div>
+        <div class="empty-desc">Appointments for this patient will appear here.</div>
+        <a href="/appointments" class="btn btn-outline" style="margin-top:16px">Go to Appointments</a>
+      </div></div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Right sidebar: patient info -->
+  <div style="display:flex;flex-direction:column;gap:16px;position:sticky;top:80px">
+
+    <div class="card card-sm">
+      <div style="font-size:.75rem;font-weight:700;color:var(--primary);text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px">Patient Information</div>
+      <table class="info-table">
+        {% if client.dob %}<tr><td>Date of Birth</td><td>{{ client.dob }}</td></tr>{% endif %}
+        {% if client.phone %}<tr><td>Phone</td><td>{{ client.phone }}</td></tr>{% endif %}
+        {% if client.email %}<tr><td>Email</td><td style="word-break:break-all">{{ client.email }}</td></tr>{% endif %}
+        {% if client.education %}<tr><td>Education</td><td>{{ client.education }}</td></tr>{% endif %}
+        {% if client.school %}<tr><td>School</td><td>{{ client.school }}</td></tr>{% endif %}
+        {% if client.occupation %}<tr><td>Occupation</td><td>{{ client.occupation }}</td></tr>{% endif %}
+        {% if client.parent_guardian %}<tr><td>Guardian</td><td>{{ client.parent_guardian }}</td></tr>{% endif %}
+        {% if client.emergency_contact %}<tr><td>Emergency</td><td>{{ client.emergency_contact }}</td></tr>{% endif %}
+      </table>
+    </div>
+
+    {% if client.reason_for_referral or client.clinical_notes %}
+    <div class="card card-sm">
+      <div style="font-size:.75rem;font-weight:700;color:var(--primary);text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px">Clinical Notes</div>
+      {% if client.reason_for_referral %}
+      <div style="margin-bottom:10px">
+        <div style="font-size:.75rem;font-weight:600;color:var(--text-muted);margin-bottom:4px">Reason for Referral</div>
+        <p style="font-size:.82rem;color:var(--text);line-height:1.5">{{ client.reason_for_referral }}</p>
+      </div>
+      {% endif %}
+      {% if client.clinical_notes %}
+      <div>
+        <div style="font-size:.75rem;font-weight:600;color:var(--text-muted);margin-bottom:4px">Notes</div>
+        <p style="font-size:.82rem;color:var(--text);line-height:1.5">{{ client.clinical_notes }}</p>
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {% if client.previous_diagnosis or client.medication %}
+    <div class="card card-sm">
+      <div style="font-size:.75rem;font-weight:700;color:var(--primary);text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px">Medical History</div>
+      {% if client.previous_diagnosis and client.previous_diagnosis != 'None' %}
+      <div style="margin-bottom:10px">
+        <div style="font-size:.75rem;font-weight:600;color:var(--text-muted);margin-bottom:4px">Previous Diagnosis</div>
+        <p style="font-size:.82rem;color:var(--text)">{{ client.previous_diagnosis }}</p>
+      </div>
+      {% endif %}
+      {% if client.medication and client.medication != 'None' %}
+      <div>
+        <div style="font-size:.75rem;font-weight:600;color:var(--text-muted);margin-bottom:4px">Current Medication</div>
+        <p style="font-size:.82rem;color:var(--text)">{{ client.medication }}</p>
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="card card-sm">
+      <div style="font-size:.75rem;font-weight:700;color:var(--primary);text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px">Quick Actions</div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <a href="/assessment/new/{{ client.id }}" class="btn btn-primary btn-sm" style="justify-content:center">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/></svg>
+          New Assessment
+        </a>
+        <a href="/sessions" class="btn btn-outline btn-sm" style="justify-content:center">Schedule Session</a>
+        <a href="/appointments" class="btn btn-outline btn-sm" style="justify-content:center">Book Appointment</a>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+function showDetailTab(name, btn) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+}
+</script>
+{% endblock %}
